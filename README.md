@@ -1,0 +1,78 @@
+# Zero Module Lab (ZML)
+
+**Connect. Test. Explore.**
+
+Developed by **Looden Development**. Target platform: **M5Stack Cardputer Zero**.
+
+Zero Module Lab aims to turn a pocket computer into a practical portable hardware
+laboratory for connecting, testing and exploring modules. The initial focus is
+M5Stack Units and compatible accessories, with future support for third-party and
+custom hardware.
+
+## Status
+
+Early development. The current target milestone is **v0.0.1 — Foundation**.
+This repository currently contains the documentation baseline only: no application,
+build system or module drivers are implemented, and no hardware compatibility has
+been verified. There is no release to install yet.
+
+## Planned capabilities
+
+- Module library, manual module selection and compatibility information.
+- Safe device detection and communication using validated module-specific operations.
+- Interactive module test screens, live sensor readings and real-time graphs.
+- Input/output diagnostics, RGB LED controls where supported and safe bus diagnostics.
+- Clear errors, connection status and optional CSV export.
+- Full keyboard navigation, a lightweight graphical interface, and dark and light themes.
+- Mock hardware for development and automated testing.
+
+Universal automatic module identification is not an initial release requirement.
+An I2C address alone cannot reliably identify arbitrary hardware.
+
+## Preliminary module inventory
+
+This is the project owner's preliminary hardware collection, **not a verified
+compatibility list**. Functionality below describes intent, not verified capabilities.
+
+| Module | Planned functionality | Support |
+| --- | --- | --- |
+| M5Stack Unit ENV-II | Temperature, humidity and pressure | Planned |
+| M5Stack Unit Joystick2 | X/Y axes, button and RGB | Planned |
+| M5Stack Unit Scroll | Encoder, button and RGB | Planned |
+| M5Stack Unit Step16 | Rotary position and display | Planned |
+| M5Stack Unit ByteButton | Buttons and RGB LEDs | Planned |
+| M5Stack Unit PaHub v2.1 | I2C channel management | Planned |
+| M5Stack Unit EXT.IO2 | GPIO, ADC and PWM | Planned |
+| M5Stack Unit Dual Button | Digital input testing | Planned |
+| M5Stack Unit RGB | RGB LED control | Planned |
+| M5Stack Unit FlashLight AW3641 | Light control | Planned |
+| M5Stack Unit Infrared | IR diagnostics | Planned |
+| M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Planned |
+
+ENV-II is the preferred first vertical slice, subject to compatibility verification.
+The other modules are outside the initial implementation milestone.
+
+**Planned** means not implemented; **Experimental** means implemented but not
+physically verified; **Hardware Verified** means successfully tested on physical
+hardware by the project owner. Community compatibility reports are recorded
+separately and do not imply project-owner verification.
+
+## Hardware compatibility and safety
+
+Exact variants, electrical compatibility, interfaces, protocols and capabilities
+must be checked against official documentation before implementation or connection.
+A matching connector or I2C address does not establish compatibility. Simulations
+and automated tests cannot establish physical verification. No physical hardware
+access is authorized during this bootstrap.
+
+Read the mandatory [hardware safety rules](docs/HARDWARE_SAFETY.md) before any
+hardware work. See the [project plan](docs/PROJECT.md) for technical direction,
+development roles and the roadmap, and [AGENTS.md](AGENTS.md) for development rules.
+
+## License and independence
+
+Free and open-source software under the [MIT license](LICENSE).
+Copyright (c) 2026 Looden Development.
+
+ZML is an independent community project, not an official M5Stack product. It is not
+affiliated with or endorsed by M5Stack. Product names belong to their respective owners.

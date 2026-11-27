@@ -1,0 +1,88 @@
+# Out-of-source builds
+build/
+build-*/
+cmake-build-*/
+/out/
+
+# CMake and Ninja generated files; shared CMakePresets.json stays trackable
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+DartConfiguration.tcl
+compile_commands.json
+build.ninja
+rules.ninja
+.ninja_deps
+.ninja_log
+
+# Compiler and linker outputs
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.gch
+*.pch
+
+# IDE-local settings
+.idea/
+.vscode/
+.cache/
+.clangd/
+*.user
+*.suo
+
+# Temporary files and editor backups
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs and generated test/coverage artifacts
+*.log
+/logs/
+Testing/
+/test-results/
+/coverage/
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+*.profdata
+
+# Local SDKs, sysroots and toolchain installations
+/sdk/
+/sdks/
+/sysroot/
+/sysroots/
+/toolchains/local/
+
+# Credentials and local environment; sanitized examples stay trackable
+.env
+.env.*
+!.env.example
+!.env.sample
+.envrc.local
+.credentials/
+/credentials/
+/secrets/
+.ssh/
+.gnupg/
+.netrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ecdsa
+id_ed25519
