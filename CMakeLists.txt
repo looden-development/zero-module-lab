@@ -1,0 +1,42 @@
+cmake_minimum_required(VERSION 3.20)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
+    message(FATAL_ERROR "Use an out-of-source build, for example cmake -S . -B build/native.")
+endif()
+
+project(zero-module-lab VERSION 0.0.1 LANGUAGES CXX)
+
+add_executable(zero-module-lab src/main.cpp)
+set_target_properties(zero-module-lab PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED YES
+    CXX_EXTENSIONS NO
+)
+target_compile_definitions(zero-module-lab PRIVATE "ZML_VERSION=\"${PROJECT_VERSION}-dev\"")
+target_compile_options(zero-module-lab PRIVATE
+    "$<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>"
+)
+# Some GNU toolchains otherwise retain unused C++ runtime libraries.
+target_link_options(zero-module-lab PRIVATE
+    "$<$<AND:$<PLATFORM_ID:Linux>,$<CXX_COMPILER_ID:GNU,Clang>>:LINKER:--as-needed>"
+)
+
+include(CTest)
+if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR))
+    function(add_cli_test name status stdout_pattern stderr_pattern)
+        add_test(NAME "cli.${name}" COMMAND "${CMAKE_COMMAND}"
+            "-Dprogram=$<TARGET_FILE:zero-module-lab>"
+            "-Demulator=${CMAKE_CROSSCOMPILING_EMULATOR}"
+            "-Dargument=${ARGN}"
+            "-Dexpected_status=${status}"
+            "-Dstdout_pattern=${stdout_pattern}"
+            "-Dstderr_pattern=${stderr_pattern}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-cli.cmake")
+    endfunction()
+
+    string(REPLACE "." "[.]" version_pattern "${PROJECT_VERSION}")
+    add_cli_test(startup 0 "^$" "^$")
+    add_cli_test(help 0 "^Usage: zero-module-lab .*--help.*--version" "^$" --help)
+    add_cli_test(version 0 "^zero-module-lab ${version_pattern}-dev\n$" "^$" --version)
+    add_cli_test(invalid_option 2 "^$" "^Invalid arguments[.].*--help" --unknown)
+endif()

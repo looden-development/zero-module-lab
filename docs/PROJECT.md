@@ -18,16 +18,18 @@ been publicly demonstrated. These are aspirations, not current arrangements.
 
 ## Current scope and roadmap
 
-The repository bootstrap contains documentation only. There is no application,
-CMake project, dependency stack, CI workflow or hardware verification yet.
-The milestone target is not a published release, and this phase authorizes no
-physical hardware access. Stop after ZML-01 until further work is authorized.
+The foundation provides a minimal `0.0.1-dev` command-line application, CMake
+builds, CTest checks and GitHub Actions. The ARM64 executable has been tested
+under emulation using the loader and libc from the selected Cardputer Zero
+image. See the [build and platform guide](BUILD.md) for the tested scope.
+The milestone is in development. Physical hardware access requires separate
+authorization.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | ZML-00: Connectivity Preflight | GitHub connectivity, including ZML-00B SSH and local tool checks | Completed |
-| ZML-01: Repository Bootstrap | Six-file documentation baseline and initial commit | Ready for review |
-| ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Planned |
+| ZML-01: Repository Bootstrap | Six-file documentation baseline and initial commit | Completed (independent review passed) |
+| ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Candidate ready for review |
 | ZML-03: Application Shell | Keyboard navigation and lightweight graphical application shell | Planned |
 | ZML-04: ENV-II Vertical Slice | First useful module flow, subject to compatibility verification | Planned |
 
@@ -36,9 +38,9 @@ the initial implementation milestone. Later phases require separate authorizatio
 
 ## Provisional technical direction
 
-- Native C++ application with a CMake build system.
-- Linux-native hardware interfaces and an ARM64 target for M5Stack Cardputer Zero.
-- x86-64 development and simulation environment.
+- Native C++17 application with a CMake build system.
+- Linux ARM64 target for M5Stack Cardputer Zero and native Linux x86-64 development.
+- Planned Linux-native hardware interfaces and simulated hardware for development.
 - Native 320 × 170 display resolution and full keyboard navigation.
 - Lightweight graphical interface with dark and light themes.
 - Modular hardware drivers, a hardware abstraction layer and a mock hardware backend
@@ -46,17 +48,10 @@ the initial implementation milestone. Later phases require separate authorizatio
 - Low CPU and RAM use, no unnecessary background services, and extension points for
   future third-party and custom modules.
 
-The proposed architecture is provisional. Do not freeze the C++ standard,
-graphics library, dependency stack, SDK, BSP version or detailed driver architecture.
-Provisional boundaries separate the application shell, module-specific behavior,
-hardware abstraction and real/mock backends; add structure only when a vertical
-slice requires it.
-
-Previous Cardputer Zero projects encountered ARM cross-compilation and BSP
-compatibility problems, according to the project owner. Early verification of the
-target build environment and BSP compatibility is therefore a priority for ZML-02.
-Local development tools or a successful x86-64 build alone do not validate the
-ARM64 target environment.
+The C++ standard and toolchain are validated for the CLI and remain provisional
+for future phases. Graphics, SDK and BSP choices will be evaluated when required.
+Add structure for the application shell, module behavior and real or mock backends
+as each vertical slice requires it.
 
 ## Planned application capabilities
 
@@ -93,7 +88,8 @@ official documentation before implementation.
 | M5Stack Unit Infrared | IR diagnostics | Planned |
 | M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Planned |
 
-The target platform itself is Planned, with no project-owner hardware verification.
+Cardputer Zero support for the CLI is **Experimental**. Physical execution is
+pending project-owner verification.
 
 ## Support classification and evidence
 
@@ -115,7 +111,7 @@ test scope, date, tester and limitations; verification applies only to that test
 | Project Owner | Final project decisions, physical hardware testing, UX evaluation and release acceptance. |
 | ChatGPT | Architecture and technical design, documentation, planning, Codex task preparation, code review, authorized GitHub repository management, safety and quality assessment. |
 | Codex | Implementation, compilation, automated testing, debugging and repository changes within the authorized scope. |
-| GitHub Actions | Future automated builds, automated tests and continuous integration; no workflows are introduced during bootstrap. |
+| GitHub Actions | Native Debug and Release builds and tests, plus an ARM64 Release cross-build and ELF inspection. |
 
 ## Development process
 

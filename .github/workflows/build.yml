@@ -1,0 +1,43 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**']
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Linux x86-64 (${{ matrix.config }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        config: [Debug, Release]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+      - run: cmake --build build/native --parallel
+      - run: ctest --test-dir build/native --output-on-failure --no-tests=error
+
+  arm64:
+    name: Cardputer Zero ARM64 (Release cross-build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Arm GNU toolchain
+        run: |
+          sh cmake/fetch-arm-toolchain.sh build/toolchains
+          echo "$PWD/build/toolchains/arm-gnu-toolchain-14.3.rel1-x86_64-aarch64-none-linux-gnu/bin" >> "$GITHUB_PATH"
+      - run: >-
+          cmake -S . -B build/arm64 -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake
+      - run: cmake --build build/arm64 --parallel
+      - run: readelf -h -l -d -V build/arm64/zero-module-lab
