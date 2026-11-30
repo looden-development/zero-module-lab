@@ -12,9 +12,26 @@ custom hardware.
 ## Status
 
 Early development. The current target milestone is **v0.0.1 — Foundation**.
-This repository currently contains the documentation baseline only: no application,
-build system or module drivers are implemented, and no hardware compatibility has
-been verified. There is no release to install yet.
+The `0.0.1-dev` command-line application builds for Linux x86-64 and Cardputer
+Zero ARM64. Cardputer Zero CLI support is **Hardware Verified** for the tested
+AArch64 configuration with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8`
+and glibc 2.41. ZML-02 implementation, independent review and project-owner
+physical acceptance passed. Integration is pending. All 12 external modules
+remain **Planned**. [Physical acceptance record](docs/BUILD.md#zml-02h-physical-acceptance)
+
+## Build and test
+
+On Linux x86-64, use CMake 3.20 or newer, Make and a C++17 compiler.
+
+```sh
+cmake -S . -B build/native-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native-debug --parallel
+ctest --test-dir build/native-debug --output-on-failure
+./build/native-debug/zero-module-lab --help
+```
+
+See the [build and platform guide](docs/BUILD.md) for Release, ARM64 and the
+Cardputer Zero ABI evidence.
 
 ## Planned capabilities
 
@@ -62,8 +79,8 @@ separately and do not imply project-owner verification.
 Exact variants, electrical compatibility, interfaces, protocols and capabilities
 must be checked against official documentation before implementation or connection.
 A matching connector or I2C address does not establish compatibility. Simulations
-and automated tests cannot establish physical verification. No physical hardware
-access is authorized during this bootstrap.
+and automated tests cannot establish physical verification. Physical hardware
+access requires separate authorization.
 
 Read the mandatory [hardware safety rules](docs/HARDWARE_SAFETY.md) before any
 hardware work. See the [project plan](docs/PROJECT.md) for technical direction,

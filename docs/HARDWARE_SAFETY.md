@@ -1,8 +1,8 @@
 # Hardware safety
 
 These rules are mandatory for design, implementation, testing and compatibility claims.
-**No physical hardware access is authorized during ZML-01.** Documentation and mock
-results do not authorize a connection, transaction or device configuration change.
+**No physical hardware access is authorized during ZML-02.** Documentation and
+software tests do not authorize a connection, transaction or device configuration change.
 
 ## Verify before implementation or connection
 
