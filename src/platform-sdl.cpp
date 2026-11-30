@@ -11,10 +11,10 @@ namespace {
 Key map_key(SDL_Keycode code)
 {
     switch (code) {
-    case SDLK_w: case SDLK_UP: return Key::up;
-    case SDLK_s: case SDLK_DOWN: return Key::down;
-    case SDLK_a: case SDLK_LEFT: return Key::left;
-    case SDLK_d: case SDLK_RIGHT: return Key::right;
+    case SDLK_f: case SDLK_w: case SDLK_UP: return Key::up;
+    case SDLK_x: case SDLK_s: case SDLK_DOWN: return Key::down;
+    case SDLK_z: case SDLK_a: case SDLK_LEFT: return Key::left;
+    case SDLK_c: case SDLK_d: case SDLK_RIGHT: return Key::right;
     case SDLK_RETURN: case SDLK_KP_ENTER: return Key::enter;
     case SDLK_ESCAPE: return Key::back;
     case SDLK_1: return Key::one;

@@ -37,11 +37,14 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 
 | Key | Action |
 | --- | --- |
-| W/S or Up/Down | Move the selection or scroll the catalog |
-| A/D or Left/Right | Change the focused setting |
+| F/X (alternatives W/S or Up/Down) | Move the selection up/down or scroll the catalog |
+| Z/C (alternatives A/D or Left/Right) | Change the focused setting left/right |
 | Enter | Open the selection or save the appearance preview |
 | Esc | Back. In Settings, discard changes made since the last save |
 | 1–5 | Open a Home item directly. Key 5 exits |
+
+The primary letter bindings match Zero Performance Manager (ZPM) and work
+without Fn in SDL2 and evdev.
 
 Appearance applies as soon as a setting changes. Enter saves the current
 preview and the screen reports whether it succeeded. If a save fails, the
@@ -97,9 +100,8 @@ monospace text. [Font license](DEJAVU_LICENSE.txt)
 On the reference image the vendor udev rules identify the built-in panel as
 `/dev/fb_lcd` and its evdev keyboard as `/dev/input/cardputer-zero-internal`.
 The keyboard also has a documented legacy by-path alias. The v5 device-tree
-keymap exposes W/A/S/D, Enter, Esc and 1–5 as Linux key codes. Its Fn arrow
-layer uses F for Up, X for Left, C for Down and V for Right. Live panel, input
-and permission behavior await owner acceptance.
+keymap exposes F/X/Z/C, W/A/S/D, Enter, Esc and 1–5 as Linux key codes.
+The Fn arrow layer sends Up/Down/Left/Right from F/X/Z/C respectively.
 [Panel rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/st7789v-1.0/99-cardputer-zero-lcd.rules)
 [Keyboard rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/tca8418-1.0/99-cardputer-zero-keyboard.rules)
 [Vendor keymap](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/CardputerZero/cardputerzero-v5-overlay.dts)
@@ -118,7 +120,8 @@ Fbdev and evdev match the launcher path and keep SDL2 and its dependencies on
 the desktop. DRM/KMS would add device ownership, connector and modesetting code.
 The vendor SDK would bring its graphics stack and BSP compatibility decisions.
 The shell uses the existing kernel interfaces and pinned Arm toolchain.
-Graphics remain **Experimental** on Cardputer Zero.
+See the [physical GUI acceptance record](#zml-03h-physical-gui-acceptance)
+for the tested scope.
 
 ## Platform investigation
 
@@ -179,10 +182,9 @@ The loader also resolves `libm.so.6` transitively.
 The official reference image `20261119-094529-3b0e6f6` supplies glibc
 2.41, libstdc++ 14.2.0 and libgcc 14.2.0. Under QEMU Cortex-A53, its loader
 resolved all dependencies and ran the CLI and headless GUI tests. Native and
-ARM64 headless rendering use the same source and bitmap assets. Actual
-framebuffer presentation, keyboard input and performance on Cardputer Zero
-await owner testing. CI asserts the interpreter, documented dependency set
-and validated symbol requirements. [Vendor OS release](https://github.com/CardputerZero/pi-gen/releases/tag/20261119-094529-3b0e6f6)
+ARM64 headless rendering use the same source and bitmap assets. CI asserts the
+interpreter, documented dependency set and validated symbol requirements.
+[Vendor OS release](https://github.com/CardputerZero/pi-gen/releases/tag/20261119-094529-3b0e6f6)
 
 The x86-64 Release simulator was also tested with real window and keyboard
 events in Xvfb. It saved preferences, loaded them on restart and exited from
@@ -199,9 +201,37 @@ using candidate `2f7ddce912839a9a9d028e35202dd74efbca33de` with
 The local Arch build uses `sdl2-compat` 2.32.74-1 with SDL3 3.4.20-1.
 The default startup failed in the local Wayland session when the app forced
 framebuffer acceleration off. ZML-03V.1 leaves framebuffer selection to SDL.
-Cardputer Zero GUI acceptance remains pending.
 [SDL framebuffer hint](https://wiki.libsdl.org/SDL2/SDL_HINT_FRAMEBUFFER_ACCELERATION)
 [SDL2 compatibility layer](https://github.com/libsdl-org/sdl2-compat)
+
+## ZML-03H physical GUI acceptance
+
+The project owner reported a **PASS (12/12)** on physical Cardputer Zero
+hardware on 2026-12-01. The report identifies the tested binary as ARM64
+Release candidate `afe5896f49fca1e92dadf77fe69646d4852ebe8c`, with SHA-256
+`f3af75ea3f6cdda0a28ddcb644da5a2ead37a071addf04ab860b5df574f445cd`.
+The report leaves the exact test time, board revision, OS version and power
+setup unspecified.
+
+| Acceptance check | Result |
+| --- | --- |
+| LCD rendering | PASS |
+| Display orientation | PASS |
+| Colors and contrast | PASS |
+| Built-in keyboard | PASS |
+| Navigation and all 12 catalog entries | PASS |
+| Digital Lab Dark / Light | PASS |
+| Industrial Instrument Dark / Light | PASS |
+| Retro Terminal Dark / Light | PASS |
+| Preference saving | PASS |
+| Preference restoration after restart | PASS |
+| Clean application exit | PASS |
+| Return to APPLaunch | PASS |
+
+**Hardware Verified** applies to the tested baseline binary and behaviors.
+The ZML-03H.1 binary awaits targeted project-owner regression. Check F/X
+movement and Z/C editing without Fn, the arrow and WASD alternatives, and
+Enter, Esc and the Home shortcuts. All 12 external modules remain **Planned**.
 
 ## ZML-02 CLI validation evidence
 

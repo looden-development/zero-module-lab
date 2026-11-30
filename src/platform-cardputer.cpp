@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "evdev-keymap.hpp"
 
 #include <cerrno>
 #include <cstdio>
@@ -136,24 +137,6 @@ private:
     std::uint32_t alpha_ = 0;
 };
 
-Key map_key(unsigned code)
-{
-    switch (code) {
-    case KEY_W: case KEY_UP: return Key::up;
-    case KEY_S: case KEY_DOWN: return Key::down;
-    case KEY_A: case KEY_LEFT: return Key::left;
-    case KEY_D: case KEY_RIGHT: return Key::right;
-    case KEY_ENTER: case KEY_KPENTER: return Key::enter;
-    case KEY_ESC: return Key::back;
-    case KEY_1: return Key::one;
-    case KEY_2: return Key::two;
-    case KEY_3: return Key::three;
-    case KEY_4: return Key::four;
-    case KEY_5: return Key::five;
-    default: return Key::none;
-    }
-}
-
 int open_keyboard()
 {
     const char* path = device_path("ZML_KEYBOARD", "APPLAUNCH_LINUX_KEYBOARD_DEVICE", nullptr);
@@ -267,7 +250,7 @@ int run_platform(App& app)
         for (std::size_t i = 0; i < static_cast<std::size_t>(bytes) / sizeof(input_event); ++i) {
             const auto& event = events[i];
             if (event.type == EV_KEY) {
-                const Key key = map_key(event.code);
+                const Key key = map_evdev_key(event.code);
                 if (event.value == 1 || (event.value == 2 && key >= Key::up && key <= Key::right)) {
                     changed = app.dispatch(key) || changed;
                 }

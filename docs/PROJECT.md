@@ -30,7 +30,7 @@ settings. Physical hardware access requires separate authorization.
 | ZML-00: Connectivity Preflight | GitHub connectivity, including ZML-00B SSH and local tool checks | Completed |
 | ZML-01: Repository Bootstrap | Six-file documentation baseline and initial commit | Completed (independent review passed) |
 | ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Completed and integrated |
-| ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Candidate for review. Graphical shell is Experimental. |
+| ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Baseline physical GUI acceptance passed. Targeted navigation regression pending. |
 | ZML-04: ENV-II Vertical Slice | First useful module flow, subject to compatibility verification | Planned |
 
 ENV-II is the preferred first vertical slice. The remaining inventory is outside
@@ -41,6 +41,8 @@ the initial implementation milestone. Later phases require separate authorizatio
 - **LOW-01 — Addressed in ZML-03.** CI checks ARM64 ELF class, architecture,
   interpreter, dynamic dependencies and symbol versions against the reviewed
   runtime requirements.
+- **LOW-04 — Non-blocking.** Investigate desktop RSS and PSS associated with
+  SDL framebuffer backend selection.
 
 ## Provisional technical direction
 
@@ -100,8 +102,10 @@ with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8` and glibc 2.41. The
 verification covers the tested CLI behaviors on that configuration.
 [Physical acceptance record](BUILD.md#zml-02h-physical-acceptance)
 
-The Cardputer Zero graphical shell is **Experimental** pending project-owner
-acceptance on hardware. [Graphics and input evidence](BUILD.md#graphics-and-input)
+The Cardputer Zero graphical shell is **Hardware Verified** for the baseline
+binary and behaviors tested by the project owner. ZML-03H.1 navigation is
+**Experimental** pending targeted hardware regression.
+[GUI physical acceptance record](BUILD.md#zml-03h-physical-gui-acceptance)
 
 ## Support classification and evidence
 

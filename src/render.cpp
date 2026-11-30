@@ -139,7 +139,7 @@ void draw_home(Canvas& c, int selected)
             c.right(297, y + 2, ">", c.theme.accent);
         }
     }
-    c.footer("W/S  Move     Enter  Open     1-5  Jump");
+    c.footer("F/X  Move     Enter  Open     1-5  Jump");
 }
 
 void draw_catalog(Canvas& c, const App& app)
@@ -174,7 +174,7 @@ void draw_catalog(Canvas& c, const App& app)
     c.fill(306, 46, 3, track, c.theme.line);
     c.fill(306, 46 + (track - thumb) * app.first_module() / (total - catalog_rows),
            3, thumb, c.theme.accent);
-    c.footer("W/S  Scroll     Enter  Details     Esc  Back");
+    c.footer("F/X  Scroll     Enter  Details     Esc  Back");
 }
 
 void draw_details(Canvas& c, const Module& module)
@@ -233,7 +233,7 @@ void draw_settings(Canvas& c, const App& app)
         c.text(12, 118, "No changes to save", c.theme.muted);
         break;
     }
-    c.footer("W/S Select  A/D Edit  Enter Save  Esc Back");
+    c.footer("F/X Select  Z/C Edit  Enter Save  Esc Back");
 }
 
 void draw_about(Canvas& c)

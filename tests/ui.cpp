@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "evdev-keymap.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -18,6 +19,23 @@ void check(bool condition, const char* message)
     if (!condition) {
         std::cerr << message << '\n';
         std::exit(1);
+    }
+}
+
+void evdev_keymap()
+{
+    struct Mapping { unsigned code; Key key; };
+    constexpr Mapping cases[]{
+        {KEY_F, Key::up}, {KEY_W, Key::up}, {KEY_UP, Key::up},
+        {KEY_X, Key::down}, {KEY_S, Key::down}, {KEY_DOWN, Key::down},
+        {KEY_Z, Key::left}, {KEY_A, Key::left}, {KEY_LEFT, Key::left},
+        {KEY_C, Key::right}, {KEY_D, Key::right}, {KEY_RIGHT, Key::right},
+        {KEY_ENTER, Key::enter}, {KEY_KPENTER, Key::enter}, {KEY_ESC, Key::back},
+        {KEY_1, Key::one}, {KEY_2, Key::two}, {KEY_3, Key::three},
+        {KEY_4, Key::four}, {KEY_5, Key::five}, {KEY_SPACE, Key::none},
+    };
+    for (const auto& entry : cases) {
+        check(map_evdev_key(entry.code) == entry.key, "Unexpected evdev key mapping");
     }
 }
 
@@ -219,6 +237,7 @@ int main(int argc, char* argv[])
     const bool capture = argc == 3 && std::string_view(argv[1]) == "--screenshots";
     check(argc == 1 || capture, "Usage: zml-ui-tests [--screenshots DIRECTORY]");
     const TempDirectory temp;
+    evdev_keymap();
     home_and_catalog(temp.path / "missing.conf");
     preferences(temp.path);
     appearances(temp.path / "appearance.conf", capture ? fs::path(argv[2]) : fs::path{});

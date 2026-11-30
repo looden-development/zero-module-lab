@@ -15,10 +15,12 @@ Early development. The current target milestone is **v0.0.1 — Foundation**.
 The `0.0.1-dev` command-line application builds for Linux x86-64 and Cardputer
 Zero ARM64. Cardputer Zero CLI support is **Hardware Verified** for the tested
 AArch64 configuration with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8`
-and glibc 2.41. ZML-02 is complete and integrated. The ZML-03 graphical shell
-is **Experimental** on Cardputer Zero and has an x86-64 desktop simulator.
-All 12 external modules remain **Planned**.
+and glibc 2.41. ZML-02 is complete and integrated. The project owner passed
+physical GUI acceptance for the Cardputer Zero baseline. The ZML-03H.1
+navigation update awaits targeted hardware regression. All 12 external
+modules remain **Planned**.
 [CLI physical acceptance record](docs/BUILD.md#zml-02h-physical-acceptance)
+[GUI physical acceptance record](docs/BUILD.md#zml-03h-physical-gui-acceptance)
 
 ## Build and test
 
@@ -32,9 +34,10 @@ ctest --test-dir build/zml-03/debug --output-on-failure
 ./build/zml-03/debug/zero-module-lab
 ```
 
-Use **W/S** to move, **A/D** to change appearance, **Enter** to open or
-save, and **Esc** to go back. Keys **1–5** open the corresponding Home item.
-Settings provide three skins, each with Dark and Light modes.
+Use **F/X** to move up or down and **Z/C** to edit settings left or right.
+These keys work without Fn. **WASD** and the arrow keys are alternatives.
+Use **Enter** to open or save and **Esc** to go back. Keys **1–5** open the
+corresponding Home item. Settings provide three skins with Dark and Light modes.
 [Controls, Release and ARM64 build instructions](docs/BUILD.md)
 
 ## Planned capabilities
