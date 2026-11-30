@@ -50,7 +50,6 @@ bool present(SDL_Window* window, SDL_Surface* source)
 
 int run_platform(App& app)
 {
-    SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "0");
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
         return sdl_error();
     }

@@ -85,9 +85,9 @@ are required for the ELF assertions.
 ## Graphics and input
 
 The shell draws into one shared 320 × 170 RGB buffer. The desktop backend uses
-an SDL2 software window surface, integer scaling and letterboxing. The
-Cardputer Zero backend maps a framebuffer with an existing 320 × 170
-packed TrueColor mode and encodes each pixel using the active channel offsets.
+an SDL2 window surface with integer scaling and letterboxing. SDL selects the
+framebuffer backend. On Cardputer Zero, the backend maps a framebuffer in an
+existing 320 × 170 packed TrueColor mode and uses the active channel offsets.
 It supports 16-, 24- and 32-bit formats, including RGB565. The backends
 wait for events and redraw on navigation, appearance changes or desktop exposure.
 Icons and DejaVu 2.37 ASCII bitmaps are embedded. The Retro Terminal skin uses
@@ -189,6 +189,19 @@ events in Xvfb. It saved preferences, loaded them on restart and exited from
 Home. With SDL2 2.30.0, idle RSS was approximately 14.8 MiB and the process
 used zero recorded CPU ticks over a five-second idle sample. Cardputer Zero
 performance measurements are pending.
+
+## ZML-03V desktop acceptance
+
+The project owner passed visual and UX acceptance on Arch Linux on 2026-11-30
+using candidate `2f7ddce912839a9a9d028e35202dd74efbca33de` with
+`SDL_FRAMEBUFFER_ACCELERATION=1`. LOW-02 and LOW-03 were accepted UX deviations.
+
+The local Arch build uses `sdl2-compat` 2.32.74-1 with SDL3 3.4.20-1.
+The default startup failed in the local Wayland session when the app forced
+framebuffer acceleration off. ZML-03V.1 leaves framebuffer selection to SDL.
+Cardputer Zero GUI acceptance remains pending.
+[SDL framebuffer hint](https://wiki.libsdl.org/SDL2/SDL_HINT_FRAMEBUFFER_ACCELERATION)
+[SDL2 compatibility layer](https://github.com/libsdl-org/sdl2-compat)
 
 ## ZML-02 CLI validation evidence
 
