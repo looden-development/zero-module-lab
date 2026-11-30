@@ -1,0 +1,225 @@
+#include "app.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <set>
+#include <string>
+#include <unistd.h>
+
+namespace {
+
+using namespace zml;
+namespace fs = std::filesystem;
+
+void check(bool condition, const char* message)
+{
+    if (!condition) {
+        std::cerr << message << '\n';
+        std::exit(1);
+    }
+}
+
+struct TempDirectory {
+    TempDirectory()
+    {
+        auto name = (fs::temp_directory_path() / "zml-ui-XXXXXX").string();
+        check(mkdtemp(name.data()) != nullptr, "Could not create temporary directory");
+        path = name;
+    }
+    ~TempDirectory()
+    {
+        std::error_code error;
+        fs::remove_all(path, error);
+    }
+
+    fs::path path;
+};
+
+void home_and_catalog(const fs::path& config)
+{
+    App app(config);
+    check(app.screen() == Screen::home && app.home_index() == 0, "Home starts at Modules");
+    check(!app.dispatch(Key::up), "Home top stays bounded");
+    check(app.dispatch(Key::down) && app.home_index() == 1, "Home moves down");
+    check(app.dispatch(Key::enter) && app.screen() == Screen::diagnostics, "Enter opens diagnostics");
+    check(!app.dispatch(Key::enter), "Diagnostics has no hardware action");
+    check(app.dispatch(Key::back) && app.screen() == Screen::home, "Diagnostics returns Home");
+    check(app.dispatch(Key::four) && app.screen() == Screen::about, "Home shortcut opens About");
+    check(app.dispatch(Key::back) && app.screen() == Screen::home, "About returns Home");
+    check(app.dispatch(Key::one) && app.screen() == Screen::catalog, "Home shortcut opens catalog");
+    check(!app.dispatch(Key::up), "Catalog top stays bounded");
+
+    constexpr std::array expected{
+        "M5Stack Unit ENV-II", "M5Stack Unit Joystick2", "M5Stack Unit Scroll",
+        "M5Stack Unit Step16", "M5Stack Unit ByteButton", "M5Stack Unit PaHub v2.1",
+        "M5Stack Unit EXT.IO2", "M5Stack Unit Dual Button", "M5Stack Unit RGB",
+        "M5Stack Unit FlashLight AW3641", "M5Stack Unit Infrared", "M5Stack Cap LoRa-1262",
+    };
+    std::set<Icon> icons;
+    Frame frame;
+    for (int i = 0; i < static_cast<int>(expected.size()); ++i) {
+        if (i > 0) {
+            check(app.dispatch(Key::down), "Catalog advances");
+        }
+        check(app.module_index() == i, "Catalog selection matches catalog entry");
+        check(i >= app.first_module() && i < app.first_module() + catalog_rows,
+              "Selected module is in the viewport");
+        const auto& module = modules[i];
+        check(module.name == expected[i] && !module.description.empty(), "Catalog content");
+        check(module.icon != Icon{} && icons.insert(module.icon).second, "Nonempty distinct icon");
+        check(module_status == "Planned" && !module_limitation.empty(), "Planned module status");
+        check(app.dispatch(Key::enter) && app.screen() == Screen::details, "Enter opens module details");
+        render(app, frame);
+        check(!app.dispatch(Key::enter) && !app.dispatch(Key::right) && app.screen() == Screen::details,
+              "Planned module detail provides no test action");
+        check(app.dispatch(Key::back) && app.screen() == Screen::catalog && app.module_index() == i,
+              "Details returns to selected row");
+    }
+    check(!app.dispatch(Key::down) && app.first_module() == 7, "Catalog bottom stays bounded");
+    for (int i = 11; i > 0; --i) {
+        check(app.dispatch(Key::up), "Catalog scrolls in reverse");
+    }
+    check(app.first_module() == 0 && app.module_index() == 0, "Catalog returns to top");
+    check(app.dispatch(Key::back) && app.screen() == Screen::home, "Catalog returns Home");
+    check(app.dispatch(Key::five) && app.screen() == Screen::exit, "Exit terminates navigation");
+    check(!app.dispatch(Key::one), "Exited application stays exited");
+}
+
+void preferences(const fs::path& dir)
+{
+    const auto config = dir / "fresh/appearance.conf";
+    const auto fallback = Preferences{};
+    check(load_preferences(config) == fallback, "Missing file defaults");
+    check(setenv("XDG_CONFIG_HOME", dir.c_str(), 1) == 0, "Set XDG test directory");
+    check(user_config_path() == dir / "zero-module-lab/appearance.conf", "XDG config location");
+    check(setenv("XDG_CONFIG_HOME", "relative", 1) == 0 &&
+          setenv("HOME", dir.c_str(), 1) == 0, "Set HOME fallback");
+    check(user_config_path() == dir / ".config/zero-module-lab/appearance.conf", "HOME config fallback");
+    {
+        App app(config);
+        check(app.dispatch(Key::three) && app.screen() == Screen::settings, "Home opens Settings");
+        check(app.dispatch(Key::left) && app.appearance().skin == Skin::retro, "Skin wraps and previews");
+        check(!fs::exists(config), "Preview writes nothing");
+        check(app.dispatch(Key::back) && app.appearance() == fallback, "Escape reverts preview");
+        check(app.dispatch(Key::three) && app.dispatch(Key::right), "Select next skin");
+        check(app.dispatch(Key::down) && app.dispatch(Key::right), "Dark/light preview is independent");
+        check(app.appearance() == Preferences{Skin::industrial, Mode::light}, "Both choices previewed");
+        check(app.dispatch(Key::enter) && app.save_status() == SaveStatus::saved, "Confirmed save");
+        check(!app.has_preview() && fs::is_regular_file(config), "Commit stores the active choice");
+        const auto written = fs::last_write_time(config);
+        check(app.dispatch(Key::enter) && app.save_status() == SaveStatus::unchanged &&
+              fs::last_write_time(config) == written, "Repeated confirmation skips writes");
+    }
+    const App restarted(config);
+    check(restarted.appearance() == Preferences{Skin::industrial, Mode::light},
+          "New app lifetime reloads confirmed preferences");
+
+    for (const char* malformed : {"corrupt", "skin=unknown\nmode=dark\n", "skin=retro\nmode=invalid\n",
+                                "skin=retro\nmode=light", "skin=retro\nmode=light\nextra=value\n"}) {
+        std::ofstream(config) << malformed;
+        check(load_preferences(config) == fallback, "Malformed configuration falls back");
+    }
+
+    const auto blocked = dir / "blocked.conf";
+    fs::create_directory(blocked);
+    App failing(blocked);
+    check(failing.dispatch(Key::three) && failing.dispatch(Key::right) && failing.dispatch(Key::enter),
+          "Attempt to confirm with an unavailable destination");
+    check(failing.save_status() == SaveStatus::failed && failing.has_preview(),
+          "Failed replacement stays unsaved");
+    check(fs::is_directory(blocked), "Failed save preserves destination");
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        check(entry.path().filename().string().find("blocked.conf.") != 0, "Failed save removes its temporary file");
+    }
+    check(failing.dispatch(Key::back) && failing.appearance() == fallback, "Failed preview is discarded on exit");
+}
+
+void image(const fs::path& target, const Frame& frame)
+{
+    std::ofstream output(target, std::ios::binary);
+    output << "P6\n" << width << ' ' << height << "\n255\n";
+    for (const auto pixel : frame) {
+        const unsigned char rgb[]{static_cast<unsigned char>(pixel >> 16),
+                                  static_cast<unsigned char>(pixel >> 8),
+                                  static_cast<unsigned char>(pixel)};
+        output.write(reinterpret_cast<const char*>(rgb), sizeof rgb);
+    }
+    check(output.good(), "Write screenshot");
+}
+
+void appearances(const fs::path& config, const fs::path& screenshots)
+{
+    Frame frame;
+    std::set<std::uint32_t> backgrounds;
+    constexpr std::array skin_files{"digital-lab", "industrial-instrument", "retro-terminal"};
+    constexpr std::array mode_files{"dark", "light"};
+    if (!screenshots.empty()) {
+        fs::create_directories(screenshots);
+    }
+
+    for (int skin = 0; skin < 3; ++skin) {
+        for (int mode = 0; mode < 2; ++mode) {
+            const Preferences expected{static_cast<Skin>(skin), static_cast<Mode>(mode)};
+            check(save_preferences(config, expected), "Save appearance combination");
+            App app(config);
+            check(app.appearance() == expected, "Load appearance combination");
+            const auto prefix = std::string(skin_files[skin]) + "-" + mode_files[mode];
+
+            auto capture = [&](const char* name) {
+                render(app, frame);
+                if (!screenshots.empty() && (skin == 0 && mode == 0)) {
+                    image(screenshots / (std::string(name) + ".ppm"), frame);
+                }
+            };
+            render(app, frame);
+            check(backgrounds.insert(frame[30 * width]).second, "Appearance combinations differ");
+            if (!screenshots.empty()) {
+                image(screenshots / (prefix + "-home.ppm"), frame);
+            }
+
+            app.dispatch(Key::three);
+            render(app, frame);
+            if (!screenshots.empty()) {
+                image(screenshots / (prefix + "-settings.ppm"), frame);
+            }
+            app.dispatch(Key::right);
+            render(app, frame);
+            app.dispatch(Key::back);
+            app.dispatch(Key::one);
+            capture("module-catalog");
+            for (std::size_t module = 0; module < modules.size(); ++module) {
+                app.dispatch(Key::enter);
+                render(app, frame);
+                if (skin == 0 && mode == 0 && !screenshots.empty() && (module == 0 || module == 9)) {
+                    image(screenshots / (module == 0 ? "module-detail.ppm" : "module-detail-flashlight.ppm"), frame);
+                }
+                app.dispatch(Key::back);
+                app.dispatch(Key::down);
+                if (module == 5) {
+                    capture("module-catalog-middle");
+                }
+            }
+            capture("module-catalog-end");
+            app.dispatch(Key::back);
+            app.dispatch(Key::two);
+            capture("bus-diagnostics");
+            app.dispatch(Key::back);
+            app.dispatch(Key::four);
+            capture("about");
+        }
+    }
+}
+
+} // namespace
+
+int main(int argc, char* argv[])
+{
+    const bool capture = argc == 3 && std::string_view(argv[1]) == "--screenshots";
+    check(argc == 1 || capture, "Usage: zml-ui-tests [--screenshots DIRECTORY]");
+    const TempDirectory temp;
+    home_and_catalog(temp.path / "missing.conf");
+    preferences(temp.path);
+    appearances(temp.path / "appearance.conf", capture ? fs::path(argv[2]) : fs::path{});
+}

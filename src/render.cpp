@@ -1,0 +1,277 @@
+#include "app.hpp"
+#include "font-bitmaps.hpp"
+
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+
+namespace zml {
+
+extern const std::array<Icon, 5> home_icons;
+
+namespace {
+
+using Color = std::uint32_t;
+
+struct Theme {
+    Color background, panel, line, focus, text, muted, accent, warning, error, success;
+    int radius;
+    const Font& body;
+    const Font& heading;
+};
+
+constexpr Theme themes[][2]{
+    {
+        {0x0b1620, 0x142632, 0x344c5b, 0x19404a, 0xe7f4f6, 0xaac6cd, 0x68e4e0,
+         0xffce84, 0xffa3a9, 0x9fe0ad, 4, sans, sans_title},
+        {0xe8f2f5, 0xf9fcfd, 0x9cb5bf, 0xcbebee, 0x142630, 0x3f5965, 0x005963,
+         0x774300, 0x9e2641, 0x175e34, 4, sans, sans_title},
+    },
+    {
+        {0x1c1d1b, 0x292a27, 0x54554e, 0x43341f, 0xf5f2e9, 0xc3bdb0, 0xffc674,
+         0xffdb9c, 0xff9b9f, 0xa7dda0, 0, sans, sans_title},
+        {0xece9df, 0xf9f7ef, 0xa9a397, 0xf4deb7, 0x25231e, 0x514b3d, 0x754500,
+         0x754500, 0x9f2736, 0x246237, 0, sans, sans_title},
+    },
+    {
+        {0x0a1710, 0x11251a, 0x3f6149, 0x1e3927, 0xcdeed1, 0x9ac4a2, 0x92f4a6,
+         0xffd990, 0xffa0aa, 0xa1f5b5, 0, mono, mono_title},
+        {0xe3eee1, 0xf0f8ed, 0x91ab90, 0xc9e3cb, 0x183022, 0x405e46, 0x215d33,
+         0x714600, 0x99283f, 0x1d6035, 0, mono, mono_title},
+    },
+};
+
+constexpr std::array home_labels{"Modules", "Bus Diagnostics", "Settings", "About", "Exit"};
+
+const Glyph& glyph(const Font& font, char ch)
+{
+    return font[ch >= ' ' && ch <= '~' ? ch - ' ' : '?' - ' '];
+}
+
+int text_width(const Font& font, std::string_view text)
+{
+    int extent = 0;
+    for (char ch : text) {
+        extent += glyph(font, ch).advance;
+    }
+    return extent;
+}
+
+class Canvas {
+public:
+    Canvas(Frame& frame, const Theme& theme) : theme(theme), frame_(frame) {}
+
+    const Theme& theme;
+
+    void fill(int x, int y, int w, int h, Color color, int radius = 0)
+    {
+        for (int dy = 0; dy < h; ++dy) {
+            const int inset = std::max(0, radius - std::min(dy, h - 1 - dy) - 1);
+            const int row = y + dy;
+            if (row >= 0 && row < height) {
+                const auto begin = frame_.begin() + row * width;
+                const int left = std::clamp(x + inset, 0, width);
+                const int right = std::clamp(x + w - inset, left, width);
+                std::fill(begin + left, begin + right, color);
+            }
+        }
+    }
+
+    void text(int x, int y, std::string_view value, Color color, bool heading = false)
+    {
+        const auto& font = heading ? theme.heading : theme.body;
+        assert(x >= 0 && x + text_width(font, value) <= width);
+        assert(y >= 0 && y + 16 <= height);
+        for (char ch : value) {
+            const auto& shape = glyph(font, ch);
+            bitmap(x, y, shape.rows, color);
+            x += shape.advance;
+        }
+    }
+
+    void right(int x, int y, std::string_view value, Color color)
+    {
+        text(x - text_width(theme.body, value), y, value, color);
+    }
+
+    void bitmap(int x, int y, const Icon& shape, Color color)
+    {
+        for (int dy = 0; dy < 16; ++dy) {
+            auto bits = shape[dy];
+            for (int dx = 0; bits != 0; ++dx, bits >>= 1) {
+                if ((bits & 1) && x + dx >= 0 && x + dx < width && y + dy >= 0 && y + dy < height) {
+                    frame_[(y + dy) * width + x + dx] = color;
+                }
+            }
+        }
+    }
+
+    void box(int x, int y, int w, int h, bool selected = false)
+    {
+        fill(x, y, w, h, selected ? theme.accent : theme.line, theme.radius);
+        fill(x + 1, y + 1, w - 2, h - 2, selected ? theme.focus : theme.panel,
+             std::max(theme.radius - 1, 0));
+        if (selected) {
+            fill(x + 1, y + 3, 2, h - 6, theme.accent);
+        }
+    }
+
+    void footer(std::string_view hint)
+    {
+        fill(0, 151, width, 19, theme.panel);
+        fill(0, 151, width, 1, theme.line);
+        text(11, 152, hint, theme.muted);
+    }
+
+private:
+    Frame& frame_;
+};
+
+void draw_home(Canvas& c, int selected)
+{
+    for (int i = 0; i < static_cast<int>(home_labels.size()); ++i) {
+        const int y = 31 + 23 * i;
+        const bool active = i == selected;
+        c.box(10, y, 300, 20, active);
+        c.bitmap(20, y + 2, home_icons[i], active ? c.theme.accent : c.theme.muted);
+        c.text(45, y + 2, home_labels[i], c.theme.text, true);
+        if (active) {
+            c.right(297, y + 2, ">", c.theme.accent);
+        }
+    }
+    c.footer("W/S  Move     Enter  Open     1-5  Jump");
+}
+
+void draw_catalog(Canvas& c, const App& app)
+{
+    c.text(11, 28, "Module catalog", c.theme.text, true);
+    char counter[24];
+    std::snprintf(counter, sizeof counter, "%02d / %02d", app.module_index() + 1,
+                  static_cast<int>(modules.size()));
+    c.right(309, 28, counter, c.theme.muted);
+
+    for (int row = 0; row < catalog_rows; ++row) {
+        const int index = app.first_module() + row;
+        const int y = 46 + 20 * row;
+        const bool active = index == app.module_index();
+        const auto& module = modules[index];
+        c.box(10, y, 291, 18, active);
+        c.bitmap(16, y + 1, module.icon, active ? c.theme.accent : c.theme.muted);
+        auto label = module.name;
+        constexpr std::string_view brand = "M5Stack ";
+        if (label.substr(0, brand.size()) == brand) {
+            label.remove_prefix(brand.size());
+        }
+        assert(37 + text_width(c.theme.body, label) + 8 <
+               291 - text_width(c.theme.body, module_status));
+        c.text(37, y + 1, label, c.theme.text);
+        c.right(291, y + 1, module_status, c.theme.warning);
+    }
+
+    constexpr int track = 98;
+    constexpr int total = static_cast<int>(modules.size());
+    constexpr int thumb = track * catalog_rows / total;
+    c.fill(306, 46, 3, track, c.theme.line);
+    c.fill(306, 46 + (track - thumb) * app.first_module() / (total - catalog_rows),
+           3, thumb, c.theme.accent);
+    c.footer("W/S  Scroll     Enter  Details     Esc  Back");
+}
+
+void draw_details(Canvas& c, const Module& module)
+{
+    c.bitmap(12, 35, module.icon, c.theme.accent);
+    c.text(36, 31, module.name, c.theme.text, true);
+    c.text(37, 49, module_status, c.theme.warning);
+    c.box(10, 70, 300, 68);
+    c.text(20, 74, "Intended function", c.theme.muted);
+    c.text(20, 90, module.description, c.theme.text);
+    c.text(20, 115, module_limitation, c.theme.muted);
+    c.footer("Esc  Module catalog");
+}
+
+void draw_diagnostics(Canvas& c)
+{
+    c.text(11, 31, "Bus Diagnostics", c.theme.text, true);
+    c.box(10, 56, 300, 64);
+    c.bitmap(20, 70, home_icons[1], c.theme.warning);
+    c.text(43, 62, "Planned", c.theme.warning, true);
+    c.text(44, 87, "Hardware testing is unavailable.", c.theme.text);
+    c.footer("Esc  Home");
+}
+
+void draw_settings(Canvas& c, const App& app)
+{
+    c.text(11, 31, "Appearance", c.theme.text, true);
+    const auto appearance = app.appearance();
+    const std::array values{skin_names[static_cast<int>(appearance.skin)],
+                            mode_names[static_cast<int>(appearance.mode)]};
+    constexpr std::array labels{"Skin", "Color mode"};
+    for (int i = 0; i < 2; ++i) {
+        const int y = 53 + i * 31;
+        const bool active = i == app.setting_index();
+        c.box(10, y, 300, 26, active);
+        c.text(20, y + 5, labels[i], c.theme.text, true);
+        c.right(278, y + 5, values[i], active ? c.theme.accent : c.theme.text);
+        if (active) {
+            c.text(284, y + 5, "< >", c.theme.accent);
+        }
+    }
+
+    switch (app.save_status()) {
+    case SaveStatus::none:
+        if (app.has_preview()) {
+            c.text(12, 118, "Unsaved preview", c.theme.warning);
+        }
+        break;
+    case SaveStatus::saved:
+        c.text(12, 118, "Preferences saved", c.theme.success);
+        break;
+    case SaveStatus::failed:
+        c.text(12, 118, "Could not save preferences", c.theme.error);
+        break;
+    case SaveStatus::unchanged:
+        c.text(12, 118, "No changes to save", c.theme.muted);
+        break;
+    }
+    c.footer("W/S Select  A/D Edit  Enter Save  Esc Back");
+}
+
+void draw_about(Canvas& c)
+{
+    c.text(11, 30, "Zero Module Lab (ZML)", c.theme.text, true);
+    c.text(12, 48, "Connect. Test. Explore.", c.theme.accent);
+    c.box(10, 68, 300, 57);
+    c.text(20, 71, "Looden Development", c.theme.text);
+    c.right(298, 71, "MIT license", c.theme.muted);
+    c.text(20, 88, "github.com/looden-development/", c.theme.muted);
+    c.text(20, 103, "zero-module-lab", c.theme.accent);
+    c.text(12, 130, "Independent community project.", c.theme.muted);
+    c.footer("Esc  Home");
+}
+
+} // namespace
+
+void render(const App& app, Frame& frame)
+{
+    const auto appearance = app.appearance();
+    const auto& theme = themes[static_cast<int>(appearance.skin)][static_cast<int>(appearance.mode)];
+    frame.fill(theme.background);
+    Canvas c(frame, theme);
+    c.fill(0, 0, width, 26, theme.panel);
+    c.fill(0, 26, width, 1, theme.line);
+    c.fill(11, 8, 3, 11, theme.accent);
+    c.text(21, 4, "ZERO MODULE LAB", theme.text, true);
+    c.right(309, 5, version, theme.accent);
+
+    switch (app.screen()) {
+    case Screen::home: draw_home(c, app.home_index()); break;
+    case Screen::catalog: draw_catalog(c, app); break;
+    case Screen::details: draw_details(c, modules[app.module_index()]); break;
+    case Screen::diagnostics: draw_diagnostics(c); break;
+    case Screen::settings: draw_settings(c, app); break;
+    case Screen::about: draw_about(c); break;
+    case Screen::exit: break;
+    }
+}
+
+} // namespace zml

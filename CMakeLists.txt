@@ -6,17 +6,35 @@ endif()
 
 project(zero-module-lab VERSION 0.0.1 LANGUAGES CXX)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED YES)
+set(CMAKE_CXX_EXTENSIONS NO)
+add_compile_options("$<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>")
+
+set(cardputer OFF)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    set(cardputer ON)
+endif()
+
+add_library(zml-app STATIC
+    src/app.cpp
+    src/icons.cpp
+    src/preferences.cpp
+    src/render.cpp
+)
+target_include_directories(zml-app PUBLIC src)
+target_compile_definitions(zml-app PUBLIC "ZML_VERSION=\"${PROJECT_VERSION}-dev\"")
+
+if(cardputer)
+    target_sources(zml-app PRIVATE src/platform-cardputer.cpp)
+else()
+    find_package(SDL2 2.0.5 REQUIRED CONFIG)
+    target_sources(zml-app PRIVATE src/platform-sdl.cpp)
+    target_link_libraries(zml-app PRIVATE SDL2::SDL2)
+endif()
+
 add_executable(zero-module-lab src/main.cpp)
-set_target_properties(zero-module-lab PROPERTIES
-    CXX_STANDARD 17
-    CXX_STANDARD_REQUIRED YES
-    CXX_EXTENSIONS NO
-)
-target_compile_definitions(zero-module-lab PRIVATE "ZML_VERSION=\"${PROJECT_VERSION}-dev\"")
-target_compile_options(zero-module-lab PRIVATE
-    "$<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>"
-)
-# Some GNU toolchains otherwise retain unused C++ runtime libraries.
+target_link_libraries(zero-module-lab PRIVATE zml-app)
 target_link_options(zero-module-lab PRIVATE
     "$<$<AND:$<PLATFORM_ID:Linux>,$<CXX_COMPILER_ID:GNU,Clang>>:LINKER:--as-needed>"
 )
@@ -35,8 +53,19 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     endfunction()
 
     string(REPLACE "." "[.]" version_pattern "${PROJECT_VERSION}")
-    add_cli_test(startup 0 "^$" "^$")
     add_cli_test(help 0 "^Usage: zero-module-lab .*--help.*--version" "^$" --help)
     add_cli_test(version 0 "^zero-module-lab ${version_pattern}-dev\n$" "^$" --version)
     add_cli_test(invalid_option 2 "^$" "^Invalid arguments[.].*--help" --unknown)
+
+    add_executable(zml-ui-tests tests/ui.cpp)
+    target_link_libraries(zml-ui-tests PRIVATE zml-app)
+    add_test(NAME ui.behavior COMMAND zml-ui-tests)
+    set_tests_properties(ui.behavior PROPERTIES TIMEOUT 15)
+
+    if(NOT cardputer)
+        add_executable(zml-startup-test tests/sdl-startup.cpp)
+        target_link_libraries(zml-startup-test PRIVATE zml-app SDL2::SDL2)
+        add_test(NAME cli.startup COMMAND zml-startup-test)
+        set_tests_properties(cli.startup PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy" TIMEOUT 10)
+    endif()
 endif()

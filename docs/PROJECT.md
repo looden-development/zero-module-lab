@@ -20,40 +20,43 @@ been publicly demonstrated. These are aspirations, not current arrangements.
 
 The foundation provides a minimal `0.0.1-dev` command-line application, CMake
 builds, CTest checks and GitHub Actions. The project owner accepted the ARM64
-CLI on physical Cardputer Zero hardware on 2026-11-30. Physical hardware access
-requires separate authorization. [Physical acceptance record](BUILD.md#zml-02h-physical-acceptance)
+CLI on physical Cardputer Zero hardware on 2026-11-30. ZML-03 adds a keyboard-driven
+graphical shell, a desktop simulator, a catalog and persistent appearance
+settings. Physical hardware access requires separate authorization.
+[CLI physical acceptance record](BUILD.md#zml-02h-physical-acceptance)
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | ZML-00: Connectivity Preflight | GitHub connectivity, including ZML-00B SSH and local tool checks | Completed |
 | ZML-01: Repository Bootstrap | Six-file documentation baseline and initial commit | Completed (independent review passed) |
-| ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Implementation, independent review and physical acceptance passed. Integration pending. |
-| ZML-03: Application Shell | Keyboard navigation and lightweight graphical application shell | Planned |
+| ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Completed and integrated |
+| ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Candidate for review. Graphical shell is Experimental. |
 | ZML-04: ENV-II Vertical Slice | First useful module flow, subject to compatibility verification | Planned |
 
 ENV-II is the preferred first vertical slice. The remaining inventory is outside
 the initial implementation milestone. Later phases require separate authorization.
 
-## Non-blocking technical debt
+## Technical debt
 
-- **LOW-01** Add automated ARM64 ELF compatibility assertions in CI for ELF
-  class and architecture, interpreter, dynamic dependencies and required glibc
-  symbol versions. The ARM64 job currently prints the ELF metadata.
+- **LOW-01 — Addressed in ZML-03.** CI checks ARM64 ELF class, architecture,
+  interpreter, dynamic dependencies and symbol versions against the reviewed
+  runtime requirements.
 
 ## Provisional technical direction
 
 - Native C++17 application with a CMake build system.
 - Linux ARM64 target for M5Stack Cardputer Zero and native Linux x86-64 development.
 - Planned Linux-native hardware interfaces and simulated hardware for development.
-- Native 320 × 170 display resolution and full keyboard navigation.
-- Lightweight graphical interface with dark and light themes.
+- Shared 320 × 170 software renderer with SDL2 on desktop and fbdev/evdev on
+  Cardputer Zero. The shell uses full keyboard navigation and three skins with
+  independent Dark and Light modes.
 - Modular hardware drivers, a hardware abstraction layer and a mock hardware backend
   for development and automated testing.
 - Low CPU and RAM use, no unnecessary background services, and extension points for
   future third-party and custom modules.
 
-The C++ standard and toolchain are validated for the CLI and remain provisional
-for future phases. Graphics, SDK and BSP choices will be evaluated when required.
+The C++ standard, toolchain and graphics backends are selected for the current
+shell and remain provisional for future phases.
 Add structure for the application shell, module behavior and real or mock backends
 as each vertical slice requires it.
 
@@ -97,6 +100,9 @@ with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8` and glibc 2.41. The
 verification covers the tested CLI behaviors on that configuration.
 [Physical acceptance record](BUILD.md#zml-02h-physical-acceptance)
 
+The Cardputer Zero graphical shell is **Experimental** pending project-owner
+acceptance on hardware. [Graphics and input evidence](BUILD.md#graphics-and-input)
+
 ## Support classification and evidence
 
 | Status | Meaning |
@@ -117,7 +123,7 @@ test scope, date, tester and limitations; verification applies only to that test
 | Project Owner | Final project decisions, physical hardware testing, UX evaluation and release acceptance. |
 | ChatGPT | Architecture and technical design, documentation, planning, Codex task preparation, code review, authorized GitHub repository management, safety and quality assessment. |
 | Codex | Implementation, compilation, automated testing, debugging and repository changes within the authorized scope. |
-| GitHub Actions | Native Debug and Release builds and tests, plus an ARM64 Release cross-build and ELF inspection. |
+| GitHub Actions | Native Debug and Release builds and tests, plus an ARM64 Release cross-build and ELF assertions. |
 
 ## Development process
 
