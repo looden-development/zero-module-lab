@@ -13,8 +13,11 @@ custom hardware.
 
 Early development. The current target milestone is **v0.0.1 — Foundation**.
 The `0.0.1-dev` command-line application builds for Linux x86-64 and Cardputer
-Zero ARM64. The ARM64 build has passed emulated tests with the vendor image's
-runtime. Physical hardware verification is pending, and all 12 modules are Planned.
+Zero ARM64. Cardputer Zero CLI support is **Hardware Verified** for the tested
+AArch64 configuration with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8`
+and glibc 2.41. ZML-02 implementation, independent review and project-owner
+physical acceptance passed. Integration is pending. All 12 external modules
+remain **Planned**. [Physical acceptance record](docs/BUILD.md#zml-02h-physical-acceptance)
 
 ## Build and test
 

@@ -155,7 +155,39 @@ ctest --test-dir build/arm64-emulated --output-on-failure --no-tests=error
 cmp build/arm64-release/zero-module-lab build/arm64-emulated/zero-module-lab
 ```
 
-These are userspace tests against the selected image's files. Physical
-execution, image boot, device drivers and other OS images are unverified.
+These emulated userspace tests use the loader and libc from the selected image.
 The CI ARM64 job cross-builds and prints ELF metadata. The native CI jobs
 build and run CTest in Debug and Release.
+
+## ZML-02H physical acceptance
+
+The project owner tested the reviewed `0.0.1-dev` ARM64 Release candidate on
+2026-11-30. Implementation, independent code review and physical acceptance
+passed. Integration is pending.
+
+| Field | Verified configuration |
+| --- | --- |
+| Candidate commit | `55eb65c2177ff105f91f12aedc318eb28c7fb37f` |
+| Device and architecture | M5Stack Cardputer Zero, AArch64 |
+| Kernel | `6.18.39+rpt-rpi-v8` |
+| OS | Debian GNU/Linux 13.7 (Trixie) |
+| Runtime | glibc 2.41 |
+| Execution | Unprivileged user |
+| Binary size | 74,736 bytes |
+| SHA-256 | `e9a690e1bdb45c420733688207b490311e7b04ff4c41756563218442f526bace` |
+
+| Acceptance check | Result |
+| --- | --- |
+| SHA-256 matches the reproducible build | PASS |
+| Startup without arguments | PASS, exit 0 |
+| `--help` | PASS, exit 0 |
+| `--version` prints `zero-module-lab 0.0.1-dev` | PASS, exit 0 |
+| `--unknown` prints an error to stderr | PASS, exit 2 |
+| Expected stdout and stderr | PASS |
+
+**ZML-02H PASS.** Cardputer Zero CLI support is **Hardware Verified** for
+the tested unit, binary, runtime and CLI behaviors. The owner report leaves
+the exact board revision, terminal connection method and power setup
+unspecified. Boot behavior, device drivers, peripherals and other OS
+configurations remain outside the verified scope. All 12 external modules
+remain **Planned**. [Hardware safety requirements](HARDWARE_SAFETY.md)

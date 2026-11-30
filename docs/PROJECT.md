@@ -19,22 +19,26 @@ been publicly demonstrated. These are aspirations, not current arrangements.
 ## Current scope and roadmap
 
 The foundation provides a minimal `0.0.1-dev` command-line application, CMake
-builds, CTest checks and GitHub Actions. The ARM64 executable has been tested
-under emulation using the loader and libc from the selected Cardputer Zero
-image. See the [build and platform guide](BUILD.md) for the tested scope.
-The milestone is in development. Physical hardware access requires separate
-authorization.
+builds, CTest checks and GitHub Actions. The project owner accepted the ARM64
+CLI on physical Cardputer Zero hardware on 2026-11-30. Physical hardware access
+requires separate authorization. [Physical acceptance record](BUILD.md#zml-02h-physical-acceptance)
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | ZML-00: Connectivity Preflight | GitHub connectivity, including ZML-00B SSH and local tool checks | Completed |
 | ZML-01: Repository Bootstrap | Six-file documentation baseline and initial commit | Completed (independent review passed) |
-| ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Candidate ready for review |
+| ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Implementation, independent review and physical acceptance passed. Integration pending. |
 | ZML-03: Application Shell | Keyboard navigation and lightweight graphical application shell | Planned |
 | ZML-04: ENV-II Vertical Slice | First useful module flow, subject to compatibility verification | Planned |
 
 ENV-II is the preferred first vertical slice. The remaining inventory is outside
 the initial implementation milestone. Later phases require separate authorization.
+
+## Non-blocking technical debt
+
+- **LOW-01** Add automated ARM64 ELF compatibility assertions in CI for ELF
+  class and architecture, interpreter, dynamic dependencies and required glibc
+  symbol versions. The ARM64 job currently prints the ELF metadata.
 
 ## Provisional technical direction
 
@@ -88,8 +92,10 @@ official documentation before implementation.
 | M5Stack Unit Infrared | IR diagnostics | Planned |
 | M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Planned |
 
-Cardputer Zero support for the CLI is **Experimental**. Physical execution is
-pending project-owner verification.
+Cardputer Zero CLI support is **Hardware Verified** for the tested AArch64 unit
+with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8` and glibc 2.41. The
+verification covers the tested CLI behaviors on that configuration.
+[Physical acceptance record](BUILD.md#zml-02h-physical-acceptance)
 
 ## Support classification and evidence
 
