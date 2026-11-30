@@ -6,6 +6,10 @@ Use CMake 3.20 or newer, GNU Make, a C++17 compiler and SDL2 development
 files (version 2.0.5 or later). Configure and build each mode in its own
 directory.
 
+The native CI jobs install Ubuntu's `libsdl2-dev` and its dependencies with
+APT on the GitHub-hosted runner. They log the installed version and use
+CMake's standard SDL2 package discovery.
+
 ```sh
 cmake -S . -B build/zml-03/debug -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/zml-03/debug --parallel
@@ -76,8 +80,7 @@ GNU/Linux runtime. [Arm GNU Toolchain downloads](https://developer.arm.com/downl
 
 To check reproducibility, repeat the ARM64 commands with a fresh build directory
 and compare the executables with `cmp` or `sha256sum`. Python 3 and GNU readelf
-are required for the ELF assertions. CI extracts checksum-pinned Ubuntu SDL2
-2.30.0 packages into its workspace for the two native jobs.
+are required for the ELF assertions.
 
 ## Graphics and input
 

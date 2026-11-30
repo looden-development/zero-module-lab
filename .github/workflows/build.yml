@@ -14,30 +14,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         config: [Debug, Release]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      - name: Extract pinned Ubuntu SDL2 packages
+      - name: Install SDL2 development dependencies
         run: |
-          mkdir -p build/sdl
-          cd build/sdl
-          mirror=https://mirrors.edge.kernel.org/ubuntu/pool
-          dev=libsdl2-dev_2.30.0+dfsg-1build3_amd64.deb
-          runtime=libsdl2-2.0-0_2.30.0+dfsg-1build3_amd64.deb
-          curl --fail --location --silent --show-error --retry 2 "$mirror/universe/libs/libsdl2/$dev" -o "$dev"
-          curl --fail --location --silent --show-error --retry 2 "$mirror/main/libs/libsdl2/$runtime" -o "$runtime"
-          printf '%s  %s\n' \
-            da31bb7338df41964abc4d99728c00b857281c00e43d91ff7cbf48612929c2f2 "$dev" \
-            843864d304b9084b059c8385a2d11dd769534488b6f0091304f362e3b812d7d7 "$runtime" |
-            sha256sum --check
-          dpkg-deb -x "$dev" .
-          dpkg-deb -x "$runtime" .
-          echo "CPATH=$PWD/usr/include/x86_64-linux-gnu" >> "$GITHUB_ENV"
-          echo "SDL2_DIR=$PWD/usr/lib/x86_64-linux-gnu/cmake/SDL2" >> "$GITHUB_ENV"
-      - run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DSDL2_DIR="$SDL2_DIR"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-dev
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl2-dev
+      - run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=${{ matrix.config }}
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure --no-tests=error
 
