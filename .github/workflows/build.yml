@@ -14,12 +14,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         config: [Debug, Release]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
+      - name: Install SDL2 development dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-dev
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl2-dev
       - run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=${{ matrix.config }}
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure --no-tests=error
@@ -40,4 +46,4 @@ jobs:
           cmake -S . -B build/arm64 -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake
       - run: cmake --build build/arm64 --parallel
-      - run: readelf -h -l -d -V build/arm64/zero-module-lab
+      - run: python3 tests/check-arm64-elf.py build/arm64/zero-module-lab

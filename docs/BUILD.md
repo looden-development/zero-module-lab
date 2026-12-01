@@ -2,23 +2,59 @@
 
 ## Native Linux x86-64
 
-Use CMake 3.20 or newer, GNU Make and a C++17 compiler. The CLI uses the
-standard library headers and libc. Configure and build each mode in its
-own directory.
+Use CMake 3.20 or newer, GNU Make, a C++17 compiler and SDL2 development
+files (version 2.0.5 or later). Configure and build each mode in its own
+directory.
+
+The native CI jobs install Ubuntu's `libsdl2-dev` and its dependencies with
+APT on the GitHub-hosted runner. They log the installed version and use
+CMake's standard SDL2 package discovery.
 
 ```sh
-cmake -S . -B build/native-debug -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/native-debug --parallel
-ctest --test-dir build/native-debug --output-on-failure --no-tests=error
+cmake -S . -B build/zml-03/debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/zml-03/debug --parallel
+ctest --test-dir build/zml-03/debug --output-on-failure --no-tests=error
 
-cmake -S . -B build/native-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build/native-release --parallel
-ctest --test-dir build/native-release --output-on-failure --no-tests=error
-./build/native-release/zero-module-lab --version
+cmake -S . -B build/zml-03/release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/zml-03/release --parallel
+ctest --test-dir build/zml-03/release --output-on-failure --no-tests=error
+./build/zml-03/release/zero-module-lab
 ```
 
-CTest covers no-argument startup, help, version and invalid arguments. It checks
-exit status, stdout and stderr. Set `-DBUILD_TESTING=OFF` for a build without tests.
+With no arguments, the application opens a resizable simulator window at
+3× scale. CLI checks cover `--help`, `--version` and invalid arguments.
+CTest runs startup and keyboard exit through SDL's dummy video driver and
+exercises the catalog, rendering and preference handling without a display.
+Set `-DBUILD_TESTING=OFF` for a build without tests.
+
+Generate 320 × 170 screenshots directly from the shared renderer.
+
+```sh
+./build/zml-03/debug/zml-ui-tests --screenshots build/zml-03/ppm
+```
+
+### Keyboard and appearance
+
+| Key | Action |
+| --- | --- |
+| F/X (alternatives W/S or Up/Down) | Move the selection up/down or scroll the catalog |
+| Z/C (alternatives A/D or Left/Right) | Change the focused setting left/right |
+| Enter | Open the selection or save the appearance preview |
+| Esc | Back. In Settings, discard changes made since the last save |
+| 1–5 | Open a Home item directly. Key 5 exits |
+
+The primary letter bindings match Zero Performance Manager (ZPM) and work
+without Fn in SDL2 and evdev.
+
+Appearance applies as soon as a setting changes. Enter saves the current
+preview and the screen reports whether it succeeded. If a save fails, the
+preview stays visible for retry and Esc returns to the last saved appearance.
+The file is `$XDG_CONFIG_HOME/zero-module-lab/appearance.conf` when that
+environment variable is an absolute path, or
+`$HOME/.config/zero-module-lab/appearance.conf` otherwise. It contains two
+lines such as `skin=digital` and `mode=dark`. Missing, malformed and
+unsupported values use Digital Lab / Dark. Confirmed changes replace the
+file atomically. Confirming the current saved choice skips the write.
 
 ## Cardputer Zero ARM64 Release
 
@@ -30,25 +66,62 @@ requires no system package installation.
 ```sh
 sh cmake/fetch-arm-toolchain.sh build/toolchains
 export PATH="$PWD/build/toolchains/arm-gnu-toolchain-14.3.rel1-x86_64-aarch64-none-linux-gnu/bin:$PATH"
-cmake -S . -B build/arm64-release -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build/zml-03/arm64 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake
-cmake --build build/arm64-release --parallel
-readelf -W -h -l -d -V build/arm64-release/zero-module-lab
-wc -c build/arm64-release/zero-module-lab
+cmake --build build/zml-03/arm64 --parallel
+python3 tests/check-arm64-elf.py build/zml-03/arm64/zero-module-lab
+wc -c build/zml-03/arm64/zero-module-lab
 ```
 
 CMake uses Arm GNU Toolchain **14.3.Rel1** (build arm-14.174, GCC
 **14.3.1 20250623**, GNU ld **2.44.0.20250616**) and its bundled GNU/Linux
 sysroot with **glibc 2.40**. The build targets the Cortex-A53 with
 `-mcpu=cortex-a53` and uses C++17, which also matches the vendor template's
-language level. The CLI links dynamically and the ARM64 Release binary needs
-only `libc.so.6` plus the system loader. [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
+language level. The ARM64 application links dynamically against the standard
+GNU/Linux runtime. [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
 [Arm archive checksum](https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/arm-gnu-toolchain-14.3.rel1-x86_64-aarch64-none-linux-gnu.tar.xz.sha256asc)
 
 To check reproducibility, repeat the ARM64 commands with a fresh build directory
-and compare the executables with `cmp` or `sha256sum`. Two independent local
-Release builds with the pinned compiler produced identical bytes. Binary sizes
-and hashes describe the recorded toolchains and build options.
+and compare the executables with `cmp` or `sha256sum`. Python 3 and GNU readelf
+are required for the ELF assertions.
+
+## Graphics and input
+
+The shell draws into one shared 320 × 170 RGB buffer. The desktop backend uses
+an SDL2 window surface with integer scaling and letterboxing. SDL selects the
+framebuffer backend. On Cardputer Zero, the backend maps a framebuffer in an
+existing 320 × 170 packed TrueColor mode and uses the active channel offsets.
+It supports 16-, 24- and 32-bit formats, including RGB565. The backends
+wait for events and redraw on navigation, appearance changes or desktop exposure.
+Icons and DejaVu 2.37 ASCII bitmaps are embedded. The Retro Terminal skin uses
+monospace text. [Font license](DEJAVU_LICENSE.txt)
+[Linux framebuffer API](https://docs.kernel.org/fb/api.html)
+
+On the reference image the vendor udev rules identify the built-in panel as
+`/dev/fb_lcd` and its evdev keyboard as `/dev/input/cardputer-zero-internal`.
+The keyboard also has a documented legacy by-path alias. The v5 device-tree
+keymap exposes F/X/Z/C, W/A/S/D, Enter, Esc and 1–5 as Linux key codes.
+The Fn arrow layer sends Up/Down/Left/Right from F/X/Z/C respectively.
+[Panel rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/st7789v-1.0/99-cardputer-zero-lcd.rules)
+[Keyboard rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/tca8418-1.0/99-cardputer-zero-keyboard.rules)
+[Vendor keymap](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/CardputerZero/cardputerzero-v5-overlay.dts)
+
+Run the ARM64 binary as an unprivileged user in a foreground session that
+already has access to the LCD and built-in keyboard. The binary uses
+`ZML_FRAMEBUFFER` and `ZML_KEYBOARD` if set, then the corresponding
+`APPLAUNCH_LINUX_FBDEV_DEVICE` and `APPLAUNCH_LINUX_KEYBOARD_DEVICE` values
+from the launcher, then the vendor aliases. It fails clearly if an endpoint is
+unavailable, keeps the current framebuffer mode, and restores the previous
+visible pixels and closes both descriptors on normal exit. The framebuffer
+is shared with its current owner, so simultaneous display writers can interfere.
+[Vendor launcher](https://github.com/CardputerZero/launcher)
+
+Fbdev and evdev match the launcher path and keep SDL2 and its dependencies on
+the desktop. DRM/KMS would add device ownership, connector and modesetting code.
+The vendor SDK would bring its graphics stack and BSP compatibility decisions.
+The shell uses the existing kernel interfaces and pinned Arm toolchain.
+See the [physical GUI acceptance record](#zml-03h-physical-gui-acceptance)
+for the tested scope.
 
 ## Platform investigation
 
@@ -98,7 +171,102 @@ and hashes describe the recorded toolchains and build options.
   [Linux TTY](https://docs.kernel.org/driver-api/tty/index.html)
   [Linux GPIO](https://docs.kernel.org/userspace-api/gpio/chardev.html)
 
-## Validation evidence
+## ZML-03 ARM64 runtime evidence
+
+GNU readelf confirms a little-endian AArch64 ELF64 with
+`/lib/ld-linux-aarch64.so.1` and direct dependencies `libc.so.6`,
+`libstdc++.so.6` and `libgcc_s.so.1`. The current symbol requirements
+reach GLIBC 2.34, GLIBCXX 3.4.26, CXXABI 1.3.9 and GCC 3.0.
+The loader also resolves `libm.so.6` transitively.
+
+The official reference image `20261119-094529-3b0e6f6` supplies glibc
+2.41, libstdc++ 14.2.0 and libgcc 14.2.0. Under QEMU Cortex-A53, its loader
+resolved all dependencies and ran the CLI and headless GUI tests. Native and
+ARM64 headless rendering use the same source and bitmap assets. CI asserts the
+interpreter, documented dependency set and validated symbol requirements.
+[Vendor OS release](https://github.com/CardputerZero/pi-gen/releases/tag/20261119-094529-3b0e6f6)
+
+The x86-64 Release simulator was also tested with real window and keyboard
+events in Xvfb. It saved preferences, loaded them on restart and exited from
+Home. With SDL2 2.30.0, idle RSS was approximately 14.8 MiB and the process
+used zero recorded CPU ticks over a five-second idle sample. Cardputer Zero
+performance measurements are pending.
+
+## ZML-03V desktop acceptance
+
+The project owner passed visual and UX acceptance on Arch Linux on 2026-11-30
+using candidate `2f7ddce912839a9a9d028e35202dd74efbca33de` with
+`SDL_FRAMEBUFFER_ACCELERATION=1`. LOW-02 and LOW-03 were accepted UX deviations.
+
+The local Arch build uses `sdl2-compat` 2.32.74-1 with SDL3 3.4.20-1.
+The default startup failed in the local Wayland session when the app forced
+framebuffer acceleration off. ZML-03V.1 leaves framebuffer selection to SDL.
+[SDL framebuffer hint](https://wiki.libsdl.org/SDL2/SDL_HINT_FRAMEBUFFER_ACCELERATION)
+[SDL2 compatibility layer](https://github.com/libsdl-org/sdl2-compat)
+
+## ZML-03H physical GUI acceptance
+
+The project owner reported a **PASS (12/12)** on physical Cardputer Zero
+hardware on 2026-12-01. The report identifies the tested binary as ARM64
+Release candidate `afe5896f49fca1e92dadf77fe69646d4852ebe8c`, with SHA-256
+`f3af75ea3f6cdda0a28ddcb644da5a2ead37a071addf04ab860b5df574f445cd`.
+The report leaves the exact test time, board revision, OS version and power
+setup unspecified.
+
+| Acceptance check | Result |
+| --- | --- |
+| LCD rendering | PASS |
+| Display orientation | PASS |
+| Colors and contrast | PASS |
+| Built-in keyboard | PASS |
+| Navigation and all 12 catalog entries | PASS |
+| Digital Lab Dark / Light | PASS |
+| Industrial Instrument Dark / Light | PASS |
+| Retro Terminal Dark / Light | PASS |
+| Preference saving | PASS |
+| Preference restoration after restart | PASS |
+| Clean application exit | PASS |
+| Return to APPLaunch | PASS |
+
+**Hardware Verified** applies to the tested baseline binary and behaviors.
+See the [targeted hardware regression record](#zml-03h1-targeted-hardware-regression)
+for the navigation update.
+
+## ZML-03H.1 targeted hardware regression
+
+The project owner completed targeted regression on physical M5Stack
+Cardputer Zero hardware on 2026-12-01 with a **PASS (10/10)**.
+
+| Field | Tested asset |
+| --- | --- |
+| Candidate commit | `153351c5a6309a85b7beeb41a35f41ce04aece75` |
+| Build | ARM64 Release |
+| Binary size | 80,408 bytes |
+| SHA-256 | `cc0728ccf037733e9e1c2ca2de5f6d38a97c2f1745133c90e0c307f4efc93649` |
+
+| Regression check | Result |
+| --- | --- |
+| F moves up without Fn | PASS |
+| X moves down without Fn | PASS |
+| Z moves left without Fn | PASS |
+| C moves right without Fn | PASS |
+| Module catalog scrolling | PASS |
+| Alternative WASD and arrow keys | PASS |
+| Enter, Escape and Home shortcuts 1–5 | PASS |
+| Readability of updated footer hints | PASS |
+| Appearance preference saving | PASS |
+| Clean exit and return to APPLaunch | PASS |
+
+The graphical shell and updated navigation are **Hardware Verified** for the
+tested configuration and behaviors. The owner report leaves board revision,
+OS and runtime versions, and power setup unspecified. All 12 external
+modules remain **Planned**.
+
+Implementation, independent code review, desktop UX acceptance, physical GUI
+acceptance (12/12) and targeted hardware regression (10/10) passed.
+ZML-03 acceptance is complete. Integration is pending.
+
+## ZML-02 CLI validation evidence
 
 Local builds used CMake **4.5.1** and GNU Make **4.4.1**. Native builds
 used GCC **16.2.1 20260810** on Arch Linux x86-64. Sizes are unstripped
@@ -117,7 +285,7 @@ entry (`libc.so.6`) and symbol requirements `GLIBC_2.17` and
 symbol versions. The ELF Linux ABI note is 3.7.0. Both Release builds had
 SHA-256 `e9a690e1bdb45c420733688207b490311e7b04ff4c41756563218442f526bace`.
 
-### Reproduce the ARM64 tests
+## Reproduce ARM64 userspace tests
 
 Use `qemu-aarch64` with Cortex-A53 emulation. The local test used QEMU
 **10.0.13** from Debian `qemu-user` **1:10.0.13+ds-0+deb13u1**.
@@ -138,32 +306,33 @@ the image and the extracted partition.
   dd if="$image" of=rootfs.ext4 bs=4M iflag=skip_bytes,count_bytes \
     skip=$((1064960 * 512)) count=$((29966336 * 512)) conv=sparse
   mkdir -p runtime/usr/lib/aarch64-linux-gnu
-  for lib in ld-linux-aarch64.so.1 libc.so.6; do
+  for lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 libgcc_s.so.1 libstdc++.so.6.0.33; do
     debugfs -R "dump /usr/lib/aarch64-linux-gnu/$lib runtime/usr/lib/aarch64-linux-gnu/$lib" rootfs.ext4
     test -s "runtime/usr/lib/aarch64-linux-gnu/$lib"
   done
   ln -s usr/lib runtime/lib
   ln -s aarch64-linux-gnu/ld-linux-aarch64.so.1 runtime/usr/lib/ld-linux-aarch64.so.1
+  ln -s libstdc++.so.6.0.33 runtime/usr/lib/aarch64-linux-gnu/libstdc++.so.6
 )
 
 # Use the same toolchain PATH as for the ARM64 Release build.
-cmake -S . -B build/arm64-emulated -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build/zml-03/arm64-emu -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake \
   "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-cpu;cortex-a53;-L;$PWD/build/vendor/runtime"
-cmake --build build/arm64-emulated --parallel
-ctest --test-dir build/arm64-emulated --output-on-failure --no-tests=error
-cmp build/arm64-release/zero-module-lab build/arm64-emulated/zero-module-lab
+cmake --build build/zml-03/arm64-emu --parallel
+ctest --test-dir build/zml-03/arm64-emu --output-on-failure --no-tests=error
+cmp build/zml-03/arm64/zero-module-lab build/zml-03/arm64-emu/zero-module-lab
 ```
 
 These emulated userspace tests use the loader and libc from the selected image.
-The CI ARM64 job cross-builds and prints ELF metadata. The native CI jobs
+The CI ARM64 job cross-builds and checks ELF metadata. The native CI jobs
 build and run CTest in Debug and Release.
 
 ## ZML-02H physical acceptance
 
 The project owner tested the reviewed `0.0.1-dev` ARM64 Release candidate on
 2026-11-30. Implementation, independent code review and physical acceptance
-passed. Integration is pending.
+passed. ZML-02 is integrated.
 
 | Field | Verified configuration |
 | --- | --- |

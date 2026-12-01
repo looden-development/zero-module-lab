@@ -1,10 +1,13 @@
+#include "app.hpp"
+
 #include <cstdio>
 #include <string_view>
 
 int main(int argc, char* argv[])
 {
     if (argc == 1) {
-        return 0;
+        zml::App app(zml::user_config_path());
+        return zml::run_platform(app);
     }
 
     if (argc == 2) {
