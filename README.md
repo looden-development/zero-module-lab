@@ -15,12 +15,13 @@ Early development. The current target milestone is **v0.0.1 — Foundation**.
 The `0.0.1-dev` command-line application builds for Linux x86-64 and Cardputer
 Zero ARM64. Cardputer Zero CLI support is **Hardware Verified** for the tested
 AArch64 configuration with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8`
-and glibc 2.41. ZML-02 is complete and integrated. The project owner passed
-physical GUI acceptance for the Cardputer Zero baseline. The ZML-03H.1
-navigation update awaits targeted hardware regression. All 12 external
-modules remain **Planned**.
+and glibc 2.41. ZML-02 is complete and integrated. The graphical shell and
+ZML-03H.1 navigation are **Hardware Verified** for the tested Cardputer Zero
+configuration and behaviors. ZML-03 acceptance is complete. Integration is
+pending. All 12 external modules remain **Planned**.
 [CLI physical acceptance record](docs/BUILD.md#zml-02h-physical-acceptance)
 [GUI physical acceptance record](docs/BUILD.md#zml-03h-physical-gui-acceptance)
+[Targeted hardware regression record](docs/BUILD.md#zml-03h1-targeted-hardware-regression)
 
 ## Build and test
 

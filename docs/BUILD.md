@@ -229,9 +229,42 @@ setup unspecified.
 | Return to APPLaunch | PASS |
 
 **Hardware Verified** applies to the tested baseline binary and behaviors.
-The ZML-03H.1 binary awaits targeted project-owner regression. Check F/X
-movement and Z/C editing without Fn, the arrow and WASD alternatives, and
-Enter, Esc and the Home shortcuts. All 12 external modules remain **Planned**.
+See the [targeted hardware regression record](#zml-03h1-targeted-hardware-regression)
+for the navigation update.
+
+## ZML-03H.1 targeted hardware regression
+
+The project owner completed targeted regression on physical M5Stack
+Cardputer Zero hardware on 2026-12-01 with a **PASS (10/10)**.
+
+| Field | Tested asset |
+| --- | --- |
+| Candidate commit | `153351c5a6309a85b7beeb41a35f41ce04aece75` |
+| Build | ARM64 Release |
+| Binary size | 80,408 bytes |
+| SHA-256 | `cc0728ccf037733e9e1c2ca2de5f6d38a97c2f1745133c90e0c307f4efc93649` |
+
+| Regression check | Result |
+| --- | --- |
+| F moves up without Fn | PASS |
+| X moves down without Fn | PASS |
+| Z moves left without Fn | PASS |
+| C moves right without Fn | PASS |
+| Module catalog scrolling | PASS |
+| Alternative WASD and arrow keys | PASS |
+| Enter, Escape and Home shortcuts 1–5 | PASS |
+| Readability of updated footer hints | PASS |
+| Appearance preference saving | PASS |
+| Clean exit and return to APPLaunch | PASS |
+
+The graphical shell and updated navigation are **Hardware Verified** for the
+tested configuration and behaviors. The owner report leaves board revision,
+OS and runtime versions, and power setup unspecified. All 12 external
+modules remain **Planned**.
+
+Implementation, independent code review, desktop UX acceptance, physical GUI
+acceptance (12/12) and targeted hardware regression (10/10) passed.
+ZML-03 acceptance is complete. Integration is pending.
 
 ## ZML-02 CLI validation evidence
 
