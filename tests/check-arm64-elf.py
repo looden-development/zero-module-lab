@@ -31,7 +31,10 @@ def main(binary):
     allowed = {
         "libc.so.6": {"GLIBC_2.17", "GLIBC_2.34"},
         "libgcc_s.so.1": {"GCC_3.0"},
-        "libstdc++.so.6": {"CXXABI_1.3", "CXXABI_1.3.9", "GLIBCXX_3.4", "GLIBCXX_3.4.21", "GLIBCXX_3.4.26"},
+        "libstdc++.so.6": {
+            "CXXABI_1.3", "CXXABI_1.3.9", "GLIBCXX_3.4", "GLIBCXX_3.4.19",
+            "GLIBCXX_3.4.21", "GLIBCXX_3.4.26", "GLIBCXX_3.4.29",
+        },
     }
     needed = set(re.findall(r"\(NEEDED\).*\[(.*?)\]", metadata))
     require(needed == allowed.keys(), f"Unexpected dynamic dependencies: {sorted(needed)}")

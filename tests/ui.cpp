@@ -12,6 +12,7 @@
 namespace {
 
 using namespace zml;
+using namespace std::chrono_literals;
 namespace fs = std::filesystem;
 
 void check(bool condition, const char* message)
@@ -87,11 +88,14 @@ void home_and_catalog(const fs::path& config)
         const auto& module = modules[i];
         check(module.name == expected[i] && !module.description.empty(), "Catalog content");
         check(module.icon != Icon{} && icons.insert(module.icon).second, "Nonempty distinct icon");
-        check(module_status == "Planned" && !module_limitation.empty(), "Planned module status");
+        check(module.type == (i == 0 ? ModuleType::envii : ModuleType::catalog_only),
+              "Only ENV-II has a testable module type");
         check(app.dispatch(Key::enter) && app.screen() == Screen::details, "Enter opens module details");
         render(app, frame);
-        check(!app.dispatch(Key::enter) && !app.dispatch(Key::right) && app.screen() == Screen::details,
-              "Planned module detail provides no test action");
+        if (i != 0) {
+            check(!app.dispatch(Key::enter) && !app.dispatch(Key::right) && app.screen() == Screen::details,
+                  "Planned module detail provides no test action");
+        }
         check(app.dispatch(Key::back) && app.screen() == Screen::catalog && app.module_index() == i,
               "Details returns to selected row");
     }
@@ -167,6 +171,75 @@ void image(const fs::path& target, const Frame& frame)
     check(output.good(), "Write screenshot");
 }
 
+void envii_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    constexpr EnvTime start{10s};
+    Frame frame;
+    const auto capture = [&](const App& app, const char* state) {
+        render(app, frame);
+        if (!screenshots.empty()) {
+            image(screenshots / (prefix + "-envii-" + state + ".ppm"), frame);
+        }
+    };
+    const auto open_details = [start](App& app) {
+        check(app.dispatch(Key::one, start) && app.dispatch(Key::enter, start) &&
+              app.screen() == Screen::details, "Open ENV-II details");
+    };
+    const auto run_mock = [&](App& app) {
+        open_details(app);
+        check(app.dispatch(Key::enter, start) && app.screen() == Screen::envii &&
+              app.env_session().state() == EnvState::ready && app.wait_ms(start) == -1,
+              "Opening Mock demo leaves it idle until Enter");
+        capture(app, "ready");
+        check(app.dispatch(Key::enter, start) && app.wait_ms(start) == 0, "Enter schedules the demo");
+        for (auto now = start; now < start + 8s; now += 1s) {
+            app.tick(now);
+            app.tick(now + 1ms);
+            app.tick(now + 10ms);
+            app.tick(now + 21ms);
+        }
+    };
+
+    App app(config);
+    run_mock(app);
+    check(app.env_session().history().size() == 8 && app.env_metric() == EnvMetric::temperature,
+          "Ready demo updates a real elapsed history and defaults to the temperature graph");
+    capture(app, "normal");
+    const auto temperature_frame = frame;
+    check(app.dispatch(Key::right, start + 7021ms) && app.env_metric() == EnvMetric::humidity,
+          "C selects humidity");
+    render(app, frame);
+    check(frame != temperature_frame, "Changing the graph metric updates the rendering");
+    check(app.dispatch(Key::right, start + 7021ms) && app.env_metric() == EnvMetric::pressure &&
+          app.dispatch(Key::left, start + 7021ms) && app.env_metric() == EnvMetric::humidity,
+          "Z and C can select all graphed metrics");
+
+    check(app.dispatch(Key::enter, start + 7021ms) && app.env_session().state() == EnvState::paused,
+          "Enter pauses the demo");
+    capture(app, "paused");
+    check(app.dispatch(Key::enter, start + 7021ms), "Enter resumes the demo");
+    app.tick(start + 9021ms);
+    check(app.env_session().reading(EnvMetric::humidity).stale, "Late sampling marks the old value stale");
+    capture(app, "stale");
+    check(app.dispatch(Key::back, start + 9021ms) && app.screen() == Screen::details &&
+          !app.tick(start + 9041ms) && app.env_session().history().empty(),
+          "Esc clears pending sample and history before returning to details");
+
+    check(app.dispatch(Key::down, start + 9041ms) && app.env_route_choice() == EnvRoute::grove &&
+          app.dispatch(Key::enter, start + 9041ms) && app.env_session().state() == EnvState::blocked,
+          "Live Grove is a blocked information screen");
+    check(!app.dispatch(Key::enter, start + 9041ms) && app.wait_ms(start + 9041ms) == -1,
+          "Blocked UI cannot activate or schedule transport");
+    capture(app, "blocked");
+
+    App partial(config, MockEnvTransport::Scenario::bad_pressure_id);
+    run_mock(partial);
+    check(partial.env_session().reading(EnvMetric::temperature).value &&
+          !partial.env_session().reading(EnvMetric::pressure).value,
+          "The demo can render partial readings with an explicitly injected mock fault");
+    capture(partial, "partial");
+}
+
 void appearances(const fs::path& config, const fs::path& screenshots)
 {
     Frame frame;
@@ -226,6 +299,7 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             app.dispatch(Key::back);
             app.dispatch(Key::four);
             capture("about");
+            envii_appearance(config, screenshots, prefix);
         }
     }
 }

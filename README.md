@@ -17,11 +17,15 @@ Zero ARM64. Cardputer Zero CLI support is **Hardware Verified** for the tested
 AArch64 configuration with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8`
 and glibc 2.41. ZML-02 is complete and integrated. The graphical shell and
 ZML-03H.1 navigation are **Hardware Verified** for the tested Cardputer Zero
-configuration and behaviors. ZML-03 acceptance is complete. Integration is
-pending. All 12 external modules remain **Planned**.
+configuration and behaviors. ZML-03 is integrated. The ZML-04B mock passed
+owner acceptance on desktop (16/16) and Cardputer Zero (22/22). PR #3 is
+pending owner merge. ENV-II remains **Experimental (mock only)**. Live Grove
+is blocked. The other 11 modules remain **Planned**.
 [CLI physical acceptance record](docs/BUILD.md#zml-02h-physical-acceptance)
 [GUI physical acceptance record](docs/BUILD.md#zml-03h-physical-gui-acceptance)
 [Targeted hardware regression record](docs/BUILD.md#zml-03h1-targeted-hardware-regression)
+[ENV-II mock acceptance and runtime baseline](docs/BUILD.md#zml-04b-owner-acceptance)
+[ENV-II implementation and safety record](docs/ENV-II.md)
 
 ## Build and test
 
@@ -29,10 +33,10 @@ On Linux x86-64, use CMake 3.20 or newer, Make, a C++17 compiler and SDL2
 development files.
 
 ```sh
-cmake -S . -B build/zml-03/debug -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/zml-03/debug --parallel
-ctest --test-dir build/zml-03/debug --output-on-failure
-./build/zml-03/debug/zero-module-lab
+cmake -S . -B build/native-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native-debug --parallel
+ctest --test-dir build/native-debug --output-on-failure
+./build/native-debug/zero-module-lab
 ```
 
 Use **F/X** to move up or down and **Z/C** to edit settings left or right.
@@ -40,6 +44,10 @@ These keys work without Fn. **WASD** and the arrow keys are alternatives.
 Use **Enter** to open or save and **Esc** to go back. Keys **1–5** open the
 corresponding Home item. Settings provide three skins with Dark and Light modes.
 [Controls, Release and ARM64 build instructions](docs/BUILD.md)
+
+Open **Modules → Unit ENV-II → Mock demo** and press **Enter** to start
+simulated readings. **Z/C** selects the graph metric. **Enter** pauses or
+resumes sampling, and **Esc** stops the session and returns to module details.
 
 ## Planned capabilities
 
@@ -61,7 +69,7 @@ compatibility list**. Functionality below describes intent, not verified capabil
 
 | Module | Planned functionality | Support |
 | --- | --- | --- |
-| M5Stack Unit ENV-II | Temperature, humidity and pressure | Planned |
+| M5Stack Unit ENV-II | Temperature, humidity and pressure | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit Joystick2 | X/Y axes, button and RGB | Planned |
 | M5Stack Unit Scroll | Encoder, button and RGB | Planned |
 | M5Stack Unit Step16 | Rotary position and display | Planned |
@@ -74,7 +82,6 @@ compatibility list**. Functionality below describes intent, not verified capabil
 | M5Stack Unit Infrared | IR diagnostics | Planned |
 | M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Planned |
 
-ENV-II is the preferred first vertical slice, subject to compatibility verification.
 The other modules are outside the initial implementation milestone.
 
 **Planned** means not implemented; **Experimental** means implemented but not

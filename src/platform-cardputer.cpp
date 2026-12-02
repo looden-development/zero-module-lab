@@ -213,7 +213,7 @@ int run_platform(App& app)
             framebuffer.present(frame);
         }
         changed = false;
-        const int ready = poll(descriptors, 2, -1);
+        const int ready = poll(descriptors, 2, app.wait_ms());
         if (ready < 0) {
             if (errno == EINTR) {
                 continue;
@@ -233,10 +233,15 @@ int run_platform(App& app)
             std::fputs("Cardputer Zero keyboard is unavailable.\n", stderr);
             return 1;
         }
+        if (!(descriptors[0].revents & POLLIN)) {
+            changed = app.tick();
+            continue;
+        }
 
         input_event events[16];
         const auto bytes = read(keyboard.fd, events, sizeof events);
         if (bytes < 0 && (errno == EAGAIN || errno == EINTR)) {
+            changed = app.tick();
             continue;
         }
         if (bytes < 0) {
@@ -256,6 +261,7 @@ int run_platform(App& app)
                 }
             }
         }
+        changed = app.tick() || changed;
     }
     return 0;
 }

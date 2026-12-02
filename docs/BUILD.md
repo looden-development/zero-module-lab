@@ -24,7 +24,9 @@ ctest --test-dir build/zml-03/release --output-on-failure --no-tests=error
 With no arguments, the application opens a resizable simulator window at
 3× scale. CLI checks cover `--help`, `--version` and invalid arguments.
 CTest runs startup and keyboard exit through SDL's dummy video driver and
-exercises the catalog, rendering and preference handling without a display.
+exercises the catalog, rendering, preference handling and ENV-II mock without a
+display. The standalone ENV-II test checks the protocol bytes, timing and
+lifecycle without opening a device.
 Set `-DBUILD_TESTING=OFF` for a build without tests.
 
 Generate 320 × 170 screenshots directly from the shared renderer.
@@ -32,6 +34,9 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 ```sh
 ./build/zml-03/debug/zml-ui-tests --screenshots build/zml-03/ppm
 ```
+
+The native-resolution PPMs include ENV-II states for all six appearance
+combinations. See the [ENV-II implementation and safety record](ENV-II.md).
 
 ### Keyboard and appearance
 
@@ -45,6 +50,10 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 
 The primary letter bindings match Zero Performance Manager (ZPM) and work
 without Fn in SDL2 and evdev.
+
+In **Modules → Unit ENV-II**, choose **Mock demo**. Enter starts, pauses or
+resumes the demo. Z/C changes the graphed metric and Esc ends the session.
+The **Live Grove** entry shows the hardware blockers and cannot start a test.
 
 Appearance applies as soon as a setting changes. Enter saves the current
 preview and the screen reports whether it succeeded. If a save fails, the
@@ -189,8 +198,99 @@ interpreter, documented dependency set and validated symbol requirements.
 The x86-64 Release simulator was also tested with real window and keyboard
 events in Xvfb. It saved preferences, loaded them on restart and exited from
 Home. With SDL2 2.30.0, idle RSS was approximately 14.8 MiB and the process
-used zero recorded CPU ticks over a five-second idle sample. Cardputer Zero
-performance measurements are pending.
+used zero recorded CPU ticks over a five-second idle sample. The ZML-03
+baseline did not include Cardputer Zero performance measurements.
+
+## ZML-04B ARM64 runtime evidence
+
+The ARM64 Release mock application retains the ZML-03 interpreter and direct
+dependency set. The monotonic clock adds `GLIBCXX_3.4.19`, and the history
+container adds `GLIBCXX_3.4.29`. The ELF check allows those exact versions, and
+the reference CardputerZero OS image provides both in its libstdc++ 14.2.0.
+The QEMU userspace commands below also run the ENV-II protocol and UI tests.
+Their results cover the mock application and userspace ABI.
+
+## ZML-04B owner acceptance
+
+The accepted implementation in [PR #3](https://github.com/looden-development/zero-module-lab/pull/3)
+is commit `a7d544591f99fce67d7a76943836007ada69fae1`. Independent code review
+passed and all three required GitHub CI checks passed on that commit. Owner
+acceptance is complete. Integration is pending.
+
+### ZML-04BV desktop GUI acceptance
+
+The owner reported **PASS (16/16)** for the desktop GUI and ENV-II mock on
+the accepted implementation.
+
+### ZML-04BH Cardputer Zero mock acceptance
+
+The owner reported **PASS (22/22)** on 2026-12-02 for the physical Cardputer
+Zero GUI and simulated ENV-II behavior. The owner used the documented
+[APPLaunch handoff](#owner-operated-applaunch-handoff). This scope leaves
+electrical compatibility and live ENV-II sensor communication unverified.
+ENV-II remains **Experimental (mock only)** and Live Grove stays blocked.
+[ENV-II safety record](ENV-II.md#live-hardware-blockers)
+
+| Field | Tested asset |
+| --- | --- |
+| Commit | `a7d544591f99fce67d7a76943836007ada69fae1` |
+| Build | ARM64 Release |
+| Size | 151,168 bytes |
+| SHA-256 | `b4601738c0373f74895c1a06e0e68e0cb4d1d4835f7d963132bf1dcc8b1dcec6` |
+
+| Owner check | Result |
+| --- | --- |
+| LCD rendering and orientation | PASS |
+| Built-in F/X/Z/C keyboard navigation | PASS |
+| Visible MOCK indication | PASS |
+| Updating temperature, humidity and pressure | PASS |
+| Graph metric selection | PASS |
+| Minimum and maximum values | PASS |
+| Pause and stale indication | PASS |
+| Resume | PASS |
+| Five-minute rolling history after six minutes of sampling | PASS |
+| Esc stops measurement | PASS |
+| New session starts with empty history | PASS |
+| Live Grove remains BLOCKED | PASS |
+| Digital Lab Dark | PASS |
+| Digital Lab Light | PASS |
+| Industrial Instrument Dark | PASS |
+| Industrial Instrument Light | PASS |
+| Retro Terminal Dark | PASS |
+| Retro Terminal Light | PASS |
+| Readable text with no overlap | PASS |
+| Ten start/stop cycles | PASS |
+| Normal exit and APPLaunch restoration | PASS |
+| Controlled interruption and APPLaunch restoration | PASS |
+
+### Cardputer Zero runtime baseline
+
+Owner-provided measurements for ZML PID `7569` in the same acceptance run.
+CPU percentages are relative to one logical CPU.
+
+| Measurement | RSS (KiB) | PSS (KiB) |
+| --- | ---: | ---: |
+| Home cold | 3600 | 1752 |
+| Mock start | 3600 | 1752 |
+| Mock after six minutes | 3600 | 1751 |
+| Paused, first | 3600 | 1751 |
+| Paused, second | 3600 | 1752 |
+| Details, cycle 01 | 3600 | 1752 |
+| Details, cycle 10 | 3600 | 1752 |
+
+| State | CPU | Duration | CPU ticks |
+| --- | ---: | ---: | ---: |
+| Home | 0.000% | 30.01 s | 0 |
+| Mock active | 0.000% | 30.03 s | 0 |
+| Paused, first | 0.500% | 30.03 s | 15 |
+| Paused, second | 0.000% | 30.03 s | 0 |
+
+The Home window may overlap a transition to mock sampling. Zero recorded
+ticks reflects the resolution of the measurement and does not prove zero CPU
+consumption. The cause of the first paused CPU result is unverified. RSS did
+not grow in these snapshots and PSS varied by 1 KiB. These observations cover
+this run and do not establish exhaustive memory-leak or performance results.
+Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
 ## ZML-03V desktop acceptance
 
@@ -260,11 +360,42 @@ Cardputer Zero hardware on 2026-12-01 with a **PASS (10/10)**.
 The graphical shell and updated navigation are **Hardware Verified** for the
 tested configuration and behaviors. The owner report leaves board revision,
 OS and runtime versions, and power setup unspecified. All 12 external
-modules remain **Planned**.
+modules were **Planned** at this checkpoint.
 
 Implementation, independent code review, desktop UX acceptance, physical GUI
 acceptance (12/12) and targeted hardware regression (10/10) passed.
-ZML-03 acceptance is complete. Integration is pending.
+ZML-03 is integrated through [PR #2](https://github.com/looden-development/zero-module-lab/pull/2).
+
+### Owner-operated APPLaunch handoff
+
+The owner used this foreground handoff for ZML-03H, ZML-03H.1 and ZML-04BH. Use it for
+separately authorized GUI acceptance on the same Cardputer Zero setup. Run as
+the normal APPLaunch user. Keep the candidate and an isolated `XDG_CONFIG_HOME`
+in a private, executable tmpfs directory.
+
+1. Verify the candidate digest, AArch64 architecture and access to
+   `/dev/fb_lcd` and `/dev/input/cardputer-zero-internal`. Require an active
+   `APPLaunch.service` with a main PID owned by the current user. The active
+   launcher must be the only visible holder of both devices.
+2. Set exit and HUP/INT/TERM handlers before taking responsibility for
+   `systemctl --user stop APPLaunch.service`. Require the inactive state and
+   main PID 0. Check each node with `fuser -v`. Exit 1 with empty output is the
+   normal free result. Abort on a holder, diagnostics, a changed node or
+   uncertain visibility. Never signal unrelated holders.
+3. Run the candidate with `ZML_FRAMEBUFFER=/dev/fb_lcd` and
+   `ZML_KEYBOARD=/dev/input/cardputer-zero-internal`. An acceptance supervisor
+   should own the candidate and any read-only measurement workers.
+4. On exit, startup failure or interruption, finish and reap those processes
+   before running `systemctl --user start APPLaunch.service`. Restore only if
+   the supervisor took responsibility for stopping the service. Check the
+   active state and main PID, report cleanup failures and have the owner
+   verify LCD and keyboard operation on return.
+
+An unprivileged `fuser` check cannot detect every process belonging to another
+user and provides no exclusive device lease. Use the known single-user setup
+with no other device consumers. The handoff changes runtime service state only.
+It requires no sudo, application installation, GPIO or sysfs commands, and
+does not authorize any peripheral access. [fuser limitations](https://man7.org/linux/man-pages/man1/fuser.1.html#RESTRICTIONS)
 
 ## ZML-02 CLI validation evidence
 

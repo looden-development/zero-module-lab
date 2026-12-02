@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 
 namespace zml {
 
@@ -45,6 +46,10 @@ constexpr std::array home_labels{"Modules", "Bus Diagnostics", "Settings", "Abou
 
 const Glyph& glyph(const Font& font, char ch)
 {
+    constexpr static Glyph degree{5, {0, 0, 0, 0x0c, 0x12, 0x12, 0x0c}};
+    if (static_cast<unsigned char>(ch) == 0xb0) {
+        return degree;
+    }
     return font[ch >= ' ' && ch <= '~' ? ch - ' ' : '?' - ' '];
 }
 
@@ -123,6 +128,30 @@ public:
         text(11, 152, hint, theme.muted);
     }
 
+    void line(int x, int y, int end_x, int end_y, Color color)
+    {
+        const int dx = std::abs(end_x - x);
+        const int dy = -std::abs(end_y - y);
+        const int x_step = end_x > x ? 1 : -1;
+        const int y_step = end_y > y ? 1 : -1;
+        int error = dx + dy;
+        for (;;) {
+            fill(x, y, 1, 1, color);
+            if (x == end_x && y == end_y) {
+                return;
+            }
+            const int next = 2 * error;
+            if (next >= dy) {
+                error += dy;
+                x += x_step;
+            }
+            if (next <= dx) {
+                error += dx;
+                y += y_step;
+            }
+        }
+    }
+
 private:
     Frame& frame_;
 };
@@ -162,10 +191,10 @@ void draw_catalog(Canvas& c, const App& app)
         if (label.substr(0, brand.size()) == brand) {
             label.remove_prefix(brand.size());
         }
-        assert(37 + text_width(c.theme.body, label) + 8 <
-               291 - text_width(c.theme.body, module_status));
+        const auto status = module.type == ModuleType::envii ? "Experimental" : module_status;
+        assert(37 + text_width(c.theme.body, label) + 8 < 291 - text_width(c.theme.body, status));
         c.text(37, y + 1, label, c.theme.text);
-        c.right(291, y + 1, module_status, c.theme.warning);
+        c.right(291, y + 1, status, c.theme.warning);
     }
 
     constexpr int track = 98;
@@ -177,16 +206,136 @@ void draw_catalog(Canvas& c, const App& app)
     c.footer("F/X  Scroll     Enter  Details     Esc  Back");
 }
 
-void draw_details(Canvas& c, const Module& module)
+void draw_details(Canvas& c, const Module& module, EnvRoute chosen)
 {
     c.bitmap(12, 35, module.icon, c.theme.accent);
     c.text(36, 31, module.name, c.theme.text, true);
+    if (module.type == ModuleType::envii) {
+        c.text(37, 49, "Experimental / Mock only", c.theme.warning);
+        c.box(10, 70, 300, 28, chosen == EnvRoute::mock);
+        c.text(20, 75, "Mock demo", c.theme.text, true);
+        c.right(297, 76, "Simulated", c.theme.accent);
+        c.box(10, 105, 300, 28, chosen == EnvRoute::grove);
+        c.text(20, 110, "Live Grove", c.theme.text, true);
+        c.right(297, 111, "Blocked", c.theme.error);
+        c.footer("F/X Select   Enter Open   Esc Back");
+        return;
+    }
     c.text(37, 49, module_status, c.theme.warning);
     c.box(10, 70, 300, 68);
     c.text(20, 74, "Intended function", c.theme.muted);
     c.text(20, 90, module.description, c.theme.text);
     c.text(20, 115, module_limitation, c.theme.muted);
     c.footer("Esc  Module catalog");
+}
+
+void draw_env_graph(Canvas& c, const EnvSession& session, EnvMetric metric)
+{
+    c.box(10, 103, 300, 32);
+    const auto range = session.range(metric);
+    if (!range) {
+        c.text(20, 110, "No valid samples", c.theme.muted);
+        return;
+    }
+
+    const auto start = session.window_start();
+    const auto span = session.now() - start;
+    const auto y_span = range->max - range->min;
+    const EnvSample* previous = nullptr;
+    int last_x = 0, last_y = 0;
+    for (const auto& sample : session.history()) {
+        const auto value = sample.values[static_cast<std::size_t>(metric)];
+        if (value) {
+            const double fraction = span.count() == 0 ? 1.0 :
+                static_cast<double>((sample.at - start).count()) / static_cast<double>(span.count());
+            const int x = 14 + static_cast<int>(291 * fraction);
+            const int y = y_span == 0.0 ? 119 : 130 - static_cast<int>(22 * (*value - range->min) / y_span);
+            if (previous && env_connects(*previous, sample, metric)) {
+                c.line(last_x, last_y, x, y, c.theme.accent);
+            }
+            c.fill(x, y, 2, 2, c.theme.accent);
+            last_x = x;
+            last_y = y;
+        }
+        previous = &sample;
+    }
+
+    char stats[48];
+    std::snprintf(stats, sizeof stats, "Min %.1f  Max %.1f", range->min, range->max);
+    c.text(12, 135, stats, c.theme.muted);
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(span).count();
+    char duration[24];
+    std::snprintf(duration, sizeof duration, "%llds", static_cast<long long>(seconds));
+    c.right(309, 135, duration, c.theme.muted);
+}
+
+void draw_envii(Canvas& c, const App& app)
+{
+    const auto& session = app.env_session();
+    const auto state = session.state();
+    c.bitmap(11, 28, modules[app.module_index()].icon, c.theme.accent);
+    c.text(33, 28, "ENV-II", c.theme.text, true);
+    if (state == EnvState::blocked) {
+        c.right(309, 29, "BLOCKED", c.theme.error);
+        c.box(10, 52, 300, 78);
+        c.text(20, 59, "Live Grove unavailable", c.theme.error, true);
+        c.text(20, 82, "Electrical safety unverified.", c.theme.text);
+        c.text(20, 101, "Port state unverified.", c.theme.text);
+        c.footer("Esc Back");
+        return;
+    }
+    c.right(309, 29, "MOCK", c.theme.warning);
+    constexpr std::array labels{"Temp", "Humidity", "Pressure"};
+    constexpr std::array units{"\xb0" "C", "% RH", "hPa"};
+    bool stale = false;
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+        const auto metric = static_cast<EnvMetric>(i);
+        const auto reading = session.reading(metric);
+        const auto health = metric == EnvMetric::pressure ? session.bmp_health() : session.sht_health();
+        const bool selected = app.env_metric() == metric;
+        const int x = 10 + 101 * static_cast<int>(i);
+        c.box(x, 48, 98, 36, selected);
+        c.text(x + 9, 49, labels[i], selected ? c.theme.accent : c.theme.muted);
+        if (reading.value) {
+            char text[24];
+            std::snprintf(text, sizeof text, "%.1f %s", *reading.value, units[i]);
+            c.text(x + 9, 66, text, reading.stale ? c.theme.warning : c.theme.text);
+            stale |= reading.stale;
+        } else {
+            c.text(x + 9, 66, health == EnvHealth::error ? "Error" : "Unavailable",
+                   health == EnvHealth::error ? c.theme.error : c.theme.muted);
+        }
+    }
+
+    const bool partial = (session.sht_health() == EnvHealth::error) !=
+                         (session.bmp_health() == EnvHealth::error);
+    const char* status = "Sampling";
+    Color color = c.theme.success;
+    if (state == EnvState::ready) {
+        status = "Ready to start";
+        color = c.theme.muted;
+    } else if (state == EnvState::failed) {
+        status = "Sensor error";
+        color = c.theme.error;
+    } else if (state == EnvState::paused) {
+        status = stale ? "Paused - stale" : "Paused";
+        color = c.theme.warning;
+    } else if (partial) {
+        status = stale ? "Partial - stale" : "Partial";
+        color = c.theme.warning;
+    } else if (stale) {
+        status = "Stale";
+        color = c.theme.warning;
+    }
+    c.text(12, 85, status, color);
+    draw_env_graph(c, session, app.env_metric());
+    switch (state) {
+    case EnvState::ready: c.footer("Z/C Graph   Enter Start   Esc Back"); break;
+    case EnvState::running: c.footer("Z/C Graph   Enter Pause   Esc Stop"); break;
+    case EnvState::paused: c.footer("Z/C Graph   Enter Resume   Esc Stop"); break;
+    case EnvState::failed: c.footer("Z/C Graph   Enter Retry   Esc Back"); break;
+    case EnvState::blocked: break;
+    }
 }
 
 void draw_diagnostics(Canvas& c)
@@ -266,7 +415,8 @@ void render(const App& app, Frame& frame)
     switch (app.screen()) {
     case Screen::home: draw_home(c, app.home_index()); break;
     case Screen::catalog: draw_catalog(c, app); break;
-    case Screen::details: draw_details(c, modules[app.module_index()]); break;
+    case Screen::details: draw_details(c, modules[app.module_index()], app.env_route_choice()); break;
+    case Screen::envii: draw_envii(c, app); break;
     case Screen::diagnostics: draw_diagnostics(c); break;
     case Screen::settings: draw_settings(c, app); break;
     case Screen::about: draw_about(c); break;
