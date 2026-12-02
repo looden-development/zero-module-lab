@@ -13,8 +13,9 @@ collects each explicit request and signals the existing event loop when done.
 The prior snapshot remains visible while refreshing. Refresh preserves the
 adapter number, client address within that adapter or node name when possible.
 If the selected object disappears, the UI returns to its list and clamps the
-selection. A populated list can be partial. A known empty list, unavailable
-metadata and an error are shown separately.
+selection. A partial snapshot with no entries is shown separately from a
+complete empty inventory. Missing, unreadable, inconsistent, limited and
+failed results retain their own indications.
 
 ## Metadata allowlist
 
@@ -72,6 +73,16 @@ verified**. [Linux I2C sysfs](https://docs.kernel.org/i2c/i2c-sysfs.html),
   inventory and stay bounded for larger ones. The ZML-04B reference PSS was
   about 1.71 MiB. ZML-05 device PSS has not been measured.
 
+### Worker shutdown (LOW-08)
+
+Leaving Diagnostics keeps the application responsive while a refresh finishes.
+The completed snapshot is available on return. A refresh request made while
+one is in progress is ignored. Shutdown joins the worker, so an in-progress
+filesystem operation can delay application exit and return to APPLaunch.
+The worker cannot cancel that operation. Entry counts and read sizes are
+bounded, but kernel operation duration has no strict bound. LOW-08 remains
+open and non-blocking.
+
 ## Proposed owner acceptance
 
 - **Desktop.** Verify the MOCK and METADATA ONLY badges, manual refresh,
@@ -83,6 +94,13 @@ verified**. [Linux I2C sysfs](https://docs.kernel.org/i2c/i2c-sysfs.html),
   Compare the snapshot with the owner's recorded kernel metadata. Check both
   platform mux children, internal/shared bus context, the unconfirmed I2C10
   client, node and permission distinctions, responsive refresh, and **Not
-  verified** mode and power. Verify normal exit and APPLaunch restoration.
+  verified** mode and power.
   Record Home and post-refresh PSS if measuring overhead. Leave the Grove/EXT
   controls untouched and live ENV-II blocked.
+- **Cardputer Zero refresh lifecycle.** From the overview, press Z and leave
+  Diagnostics with Esc while refresh is pending if the pending state is visible.
+  Check that Home responds and that returning after completion shows the
+  snapshot without another refresh. Press Z again while a refresh is pending
+  and check that no second refresh is queued. After completion, press Z once
+  more and confirm a new refresh can complete. Exit normally and verify that
+  APPLaunch restores the LCD and keyboard. Record any delay during shutdown.

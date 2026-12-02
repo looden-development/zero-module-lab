@@ -337,6 +337,62 @@ void bus_appearance(const fs::path& config, const fs::path& screenshots, const s
     }
 }
 
+void empty_bus_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    constexpr std::array pages{BusPage::adapters, BusPage::spi, BusPage::uart};
+    constexpr std::array names{"i2c", "spi", "uart"};
+    const auto empty = [] {
+        BusSnapshot snapshot;
+        snapshot.i2c = snapshot.dev = MetaState::known;
+        return snapshot;
+    }();
+    App app(config);
+    Frame reference, frame;
+    check(app.dispatch(Key::two), "Open diagnostics for empty inventories");
+    for (std::size_t i = 0; i < pages.size(); ++i) {
+        if (i != 0) check(app.dispatch(Key::down), "Select the next empty inventory");
+        check(app.dispatch(Key::enter) && app.diagnostics().page() == pages[i], "Open the empty inventory");
+        const bool i2c = pages[i] == BusPage::adapters;
+        auto partial = empty;
+        (i2c ? partial.i2c_partial : partial.dev_partial) = true;
+        auto unrelated = empty;
+        (i2c ? unrelated.dev_partial : unrelated.i2c_partial) = true;
+
+        app.complete_bus_request(empty);
+        render(app, reference);
+        app.complete_bus_request(unrelated);
+        render(app, frame);
+        check(frame == reference, "An incomplete sibling section does not change complete empty wording");
+        app.complete_bus_request(partial);
+        render(app, frame);
+        check(frame != reference, "An empty partial inventory differs from a complete empty inventory");
+        if (!screenshots.empty()) {
+            image(screenshots / (prefix + "-bus-empty-partial-" + names[i] + ".ppm"), frame);
+        }
+
+        for (const auto state : {MetaState::missing, MetaState::unreadable, MetaState::inconsistent,
+                                 MetaState::limited, MetaState::unsupported}) {
+            auto unavailable = empty;
+            (i2c ? unavailable.i2c : unavailable.dev) = state;
+            app.complete_bus_request(unavailable);
+            render(app, reference);
+            (i2c ? unavailable.i2c_partial : unavailable.dev_partial) = true;
+            app.complete_bus_request(unavailable);
+            render(app, frame);
+            check(frame == reference, "Partial flag preserves the specific unavailable reason");
+        }
+        auto failure = empty;
+        failure.failed = true;
+        app.complete_bus_request(failure);
+        render(app, reference);
+        partial.failed = true;
+        app.complete_bus_request(partial);
+        render(app, frame);
+        check(frame == reference, "Failed snapshot takes precedence over the partial flag");
+        check(app.dispatch(Key::back), "Return from the empty inventory");
+    }
+}
+
 void appearances(const fs::path& config, const fs::path& screenshots)
 {
     Frame frame;
@@ -398,6 +454,7 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             capture("about");
             envii_appearance(config, screenshots, prefix);
             bus_appearance(config, screenshots, prefix);
+            empty_bus_appearance(config, screenshots, prefix);
         }
     }
 }

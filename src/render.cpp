@@ -433,7 +433,7 @@ void draw_bus_overview(Canvas& c, const BusView& view)
     c.text(12, 125, line, color);
 }
 
-void empty_bus_list(Canvas& c, const BusView& view, MetaState status,
+void empty_bus_list(Canvas& c, const BusView& view, MetaState status, bool partial,
                     std::string_view empty, std::string_view limitation)
 {
     const auto* data = view.snapshot();
@@ -444,6 +444,8 @@ void empty_bus_list(Canvas& c, const BusView& view, MetaState status,
         c.text(20, 61, "Could not collect metadata.", c.theme.error);
     } else if (status != MetaState::known) {
         diag_field(c, 62, "Metadata unavailable", metadata_label(status), true);
+    } else if (partial) {
+        c.text(20, 62, "No entries in partial snapshot.", c.theme.warning);
     } else {
         c.text(20, 62, empty, c.theme.text);
     }
@@ -454,17 +456,18 @@ void draw_bus_list(Canvas& c, const BusView& view)
 {
     const auto* data = view.snapshot();
     const auto page = view.page();
+    const bool i2c = page == BusPage::adapters || page == BusPage::clients;
+    const bool partial = data && (i2c ? data->i2c_partial : data->dev_partial);
     const auto size = view.count();
     if (!size) {
         if (page == BusPage::clients) {
-            empty_bus_list(c, view, MetaState::known,
-                           data && data->i2c_partial ? "No clients in partial snapshot." : "No registered clients.",
+            empty_bus_list(c, view, MetaState::known, partial, "No registered clients.",
                            "Physical occupancy unknown.");
         } else if (page == BusPage::adapters) {
-            empty_bus_list(c, view, data ? data->i2c : MetaState::missing,
+            empty_bus_list(c, view, data ? data->i2c : MetaState::missing, partial,
                            "No registered I2C adapters.", "Physical occupancy unknown.");
         } else {
-            empty_bus_list(c, view, data ? data->dev : MetaState::missing,
+            empty_bus_list(c, view, data ? data->dev : MetaState::missing, partial,
                            "No matching character nodes.", "Connector availability unknown.");
         }
         return;
@@ -488,8 +491,6 @@ void draw_bus_list(Canvas& c, const BusView& view)
                      metadata_label(node.state), selected == i);
         }
     }
-    const auto partial = page == BusPage::adapters || page == BusPage::clients ?
-        data->i2c_partial : data->dev_partial;
     const auto counter = std::to_string(selected + 1) + " / " + std::to_string(size);
     c.right(309, 133, counter, c.theme.muted);
     c.text(12, 133, partial ? "Partial snapshot" :

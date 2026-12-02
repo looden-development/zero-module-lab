@@ -51,6 +51,11 @@ phases require separate authorization.
 - **LOW-06 — Open, non-blocking.** The SDL startup test expects the mock to
   sample before its 350 ms quit timer fires. A heavily loaded runner could
   delay startup or event handling enough to make this timing check fail.
+- **LOW-07 — Closed in ZML-05.1.** Empty partial I2C, SPI and UART snapshots
+  are identified separately from complete empty inventories.
+- **LOW-08 — Open, non-blocking.** Shutdown waits for the metadata worker.
+  In-progress filesystem operations cannot be cancelled by the worker and
+  their duration is not strictly bounded. [Worker shutdown](BUS-DIAGNOSTICS.md#worker-shutdown-low-08)
 
 ## Provisional technical direction
 
