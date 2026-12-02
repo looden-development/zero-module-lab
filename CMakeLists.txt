@@ -18,6 +18,8 @@ endif()
 
 add_library(zml-app STATIC
     src/app.cpp
+    src/envii.cpp
+    src/envii-mock.cpp
     src/icons.cpp
     src/preferences.cpp
     src/render.cpp
@@ -56,6 +58,12 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     add_cli_test(help 0 "^Usage: zero-module-lab .*--help.*--version" "^$" --help)
     add_cli_test(version 0 "^zero-module-lab ${version_pattern}-dev\n$" "^$" --version)
     add_cli_test(invalid_option 2 "^$" "^Invalid arguments[.].*--help" --unknown)
+    add_cli_test(envii_live_denied 2 "^$" "^Invalid arguments[.].*--help" --envii-live)
+
+    add_executable(zml-envii-tests tests/envii.cpp)
+    target_link_libraries(zml-envii-tests PRIVATE zml-app)
+    add_test(NAME envii.protocol_and_lifecycle COMMAND zml-envii-tests)
+    set_tests_properties(envii.protocol_and_lifecycle PROPERTIES TIMEOUT 10)
 
     add_executable(zml-ui-tests tests/ui.cpp)
     target_link_libraries(zml-ui-tests PRIVATE zml-app)

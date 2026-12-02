@@ -84,8 +84,14 @@ int run_platform(App& app)
             return sdl_error();
         }
         SDL_Event event;
-        if (!SDL_WaitEvent(&event)) {
-            return sdl_error();
+        const int timeout = app.wait_ms();
+        SDL_ClearError();
+        if (!SDL_WaitEventTimeout(&event, timeout)) {
+            if (timeout < 0 || *SDL_GetError()) {
+                return sdl_error();
+            }
+            redraw = changed = app.tick();
+            continue;
         }
         if (event.type == SDL_QUIT) {
             return 0;
@@ -97,6 +103,7 @@ int run_platform(App& app)
                 changed = app.dispatch(key);
             }
         }
+        changed = app.tick() || changed;
         redraw = changed || (event.type == SDL_WINDOWEVENT &&
                  (event.window.event == SDL_WINDOWEVENT_EXPOSED ||
                   event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED));

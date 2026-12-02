@@ -19,8 +19,8 @@ int step(Key key, Key previous, Key next)
 
 } // namespace
 
-App::App(std::filesystem::path config)
-    : config_(std::move(config)), saved_(load_preferences(config_)), preview_(saved_)
+App::App(std::filesystem::path config, MockEnvTransport::Scenario mock)
+    : config_(std::move(config)), saved_(load_preferences(config_)), preview_(saved_), env_mock_(mock)
 {
 }
 
@@ -46,6 +46,7 @@ bool App::handle_home(Key key)
 bool App::handle_catalog(Key key)
 {
     if (key == Key::enter) {
+        env_route_choice_ = EnvRoute::mock;
         screen_ = Screen::details;
         return true;
     }
@@ -88,7 +89,59 @@ bool App::handle_settings(Key key)
     return true;
 }
 
-bool App::dispatch(Key key)
+bool App::handle_env_details(Key key)
+{
+    if (key == Key::enter) {
+        env_mock_.reset();
+        env_session_.select(env_route_choice_);
+        env_metric_ = EnvMetric::temperature;
+        screen_ = Screen::envii;
+        return true;
+    }
+    if (key != Key::up && key != Key::down) {
+        return false;
+    }
+    const auto route = key == Key::up ? EnvRoute::mock : EnvRoute::grove;
+    return std::exchange(env_route_choice_, route) != route;
+}
+
+bool App::handle_env(Key key, EnvTime now)
+{
+    if (env_session_.route() != EnvRoute::mock) {
+        return false;
+    }
+    if (key == Key::enter) {
+        if (env_session_.state() == EnvState::failed) {
+            env_mock_.reset();
+        }
+        return env_session_.toggle(now);
+    }
+    const int direction = step(key, Key::left, Key::right);
+    if (direction == 0) {
+        return false;
+    }
+    env_metric_ = static_cast<EnvMetric>((static_cast<int>(env_metric_) + direction + 3) % 3);
+    return true;
+}
+
+bool App::tick(EnvTime now)
+{
+    return screen_ == Screen::envii && env_session_.advance(now);
+}
+
+int App::wait_ms(EnvTime now) const
+{
+    if (screen_ != Screen::envii) {
+        return -1;
+    }
+    const auto next = env_session_.wakeup();
+    if (!next) {
+        return -1;
+    }
+    return *next <= now ? 0 : static_cast<int>(std::chrono::ceil<std::chrono::milliseconds>(*next - now).count());
+}
+
+bool App::dispatch(Key key, EnvTime now)
 {
     if (screen_ == Screen::exit) {
         return false;
@@ -97,7 +150,12 @@ bool App::dispatch(Key key)
         return handle_home(key);
     }
     if (key == Key::back) {
-        screen_ = screen_ == Screen::details ? Screen::catalog : Screen::home;
+        if (screen_ == Screen::envii) {
+            env_session_.stop();
+            screen_ = Screen::details;
+        } else {
+            screen_ = screen_ == Screen::details ? Screen::catalog : Screen::home;
+        }
         return true;
     }
     if (screen_ == Screen::catalog) {
@@ -105,6 +163,12 @@ bool App::dispatch(Key key)
     }
     if (screen_ == Screen::settings) {
         return handle_settings(key);
+    }
+    if (screen_ == Screen::details && modules[module_].type == ModuleType::envii) {
+        return handle_env_details(key);
+    }
+    if (screen_ == Screen::envii) {
+        return handle_env(key, now);
     }
     return false;
 }

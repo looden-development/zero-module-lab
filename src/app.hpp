@@ -1,5 +1,7 @@
 #pragma once
 
+#include "envii.hpp"
+
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -31,10 +33,13 @@ bool save_preferences(const std::filesystem::path& file, Preferences prefs);
 
 using Icon = std::array<std::uint16_t, 16>;
 
+enum class ModuleType { catalog_only, envii };
+
 struct Module {
     std::string_view name;
     std::string_view description;
     Icon icon;
+    ModuleType type = ModuleType::catalog_only;
 };
 
 extern const std::array<Module, 12> modules;
@@ -42,13 +47,16 @@ inline constexpr std::string_view module_status = "Planned";
 inline constexpr std::string_view module_limitation = "Electrical and protocol checks pending.";
 
 enum class Key { none, up, down, left, right, enter, back, one, two, three, four, five };
-enum class Screen { home, catalog, details, diagnostics, settings, about, exit };
+enum class Screen { home, catalog, details, envii, diagnostics, settings, about, exit };
 enum class SaveStatus { none, saved, failed, unchanged };
 
 class App {
 public:
-    explicit App(std::filesystem::path config);
-    bool dispatch(Key key);
+    explicit App(std::filesystem::path config,
+                 MockEnvTransport::Scenario mock = MockEnvTransport::Scenario::normal);
+    bool dispatch(Key key, EnvTime now = EnvClock::now());
+    bool tick(EnvTime now = EnvClock::now());
+    int wait_ms(EnvTime now = EnvClock::now()) const;
 
     Screen screen() const { return screen_; }
     int home_index() const { return home_; }
@@ -58,11 +66,16 @@ public:
     Preferences appearance() const { return screen_ == Screen::settings ? preview_ : saved_; }
     bool has_preview() const { return !(preview_ == saved_); }
     SaveStatus save_status() const { return save_status_; }
+    EnvRoute env_route_choice() const { return env_route_choice_; }
+    EnvMetric env_metric() const { return env_metric_; }
+    const EnvSession& env_session() const { return env_session_; }
 
 private:
     bool handle_home(Key key);
     bool handle_catalog(Key key);
     bool handle_settings(Key key);
+    bool handle_env_details(Key key);
+    bool handle_env(Key key, EnvTime now);
 
     std::filesystem::path config_;
     Preferences saved_;
@@ -73,6 +86,10 @@ private:
     int module_ = 0;
     int first_module_ = 0;
     int setting_ = 0;
+    MockEnvTransport env_mock_;
+    EnvSession env_session_{env_mock_};
+    EnvRoute env_route_choice_ = EnvRoute::mock;
+    EnvMetric env_metric_ = EnvMetric::temperature;
 };
 
 using Frame = std::array<std::uint32_t, width * height>;

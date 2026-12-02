@@ -1,6 +1,10 @@
 # Development rules
 
 - Work in **FAST MODE**: deliver small, functional vertical slices with minimal overhead.
+- Keep one UI across ZML. Module screens reuse the shared renderer, bitmap typography,
+  themes, icons, header and footer conventions, spacing, focus and semantic colors.
+  Support all three skins in Dark and Light modes and follow the F/X/Z/C, Enter and Esc
+  conventions. Extend shared primitives only as needed for the screen.
 - Use pragmatic architecture. Avoid excessive abstractions and premature optimization;
   keep CPU and RAM use low and the application maintainable.
 - Use focused automated tests and appropriate regression testing. Reserve extensive

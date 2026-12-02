@@ -24,7 +24,9 @@ ctest --test-dir build/zml-03/release --output-on-failure --no-tests=error
 With no arguments, the application opens a resizable simulator window at
 3× scale. CLI checks cover `--help`, `--version` and invalid arguments.
 CTest runs startup and keyboard exit through SDL's dummy video driver and
-exercises the catalog, rendering and preference handling without a display.
+exercises the catalog, rendering, preference handling and ENV-II mock without a
+display. The standalone ENV-II test checks the protocol bytes, timing and
+lifecycle without opening a device.
 Set `-DBUILD_TESTING=OFF` for a build without tests.
 
 Generate 320 × 170 screenshots directly from the shared renderer.
@@ -32,6 +34,9 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 ```sh
 ./build/zml-03/debug/zml-ui-tests --screenshots build/zml-03/ppm
 ```
+
+The native-resolution PPMs include ENV-II states for all six appearance
+combinations. See the [ENV-II implementation and safety record](ENV-II.md).
 
 ### Keyboard and appearance
 
@@ -45,6 +50,10 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 
 The primary letter bindings match Zero Performance Manager (ZPM) and work
 without Fn in SDL2 and evdev.
+
+In **Modules → Unit ENV-II**, choose **Mock demo**. Enter starts, pauses or
+resumes the demo. Z/C changes the graphed metric and Esc ends the session.
+The **Live Grove** entry shows the hardware blockers and cannot start a test.
 
 Appearance applies as soon as a setting changes. Enter saves the current
 preview and the screen reports whether it succeeded. If a save fails, the
@@ -192,6 +201,15 @@ Home. With SDL2 2.30.0, idle RSS was approximately 14.8 MiB and the process
 used zero recorded CPU ticks over a five-second idle sample. Cardputer Zero
 performance measurements are pending.
 
+## ZML-04B ARM64 runtime evidence
+
+The ARM64 Release mock application retains the ZML-03 interpreter and direct
+dependency set. The monotonic clock adds `GLIBCXX_3.4.19`, and the history
+container adds `GLIBCXX_3.4.29`. The ELF check allows those exact versions, and
+the reference CardputerZero OS image provides both in its libstdc++ 14.2.0.
+The QEMU userspace commands below also run the ENV-II protocol and UI tests.
+Their results cover the mock application and userspace ABI.
+
 ## ZML-03V desktop acceptance
 
 The project owner passed visual and UX acceptance on Arch Linux on 2026-11-30
@@ -264,7 +282,7 @@ modules remain **Planned**.
 
 Implementation, independent code review, desktop UX acceptance, physical GUI
 acceptance (12/12) and targeted hardware regression (10/10) passed.
-ZML-03 acceptance is complete. Integration is pending.
+ZML-03 is integrated through [PR #2](https://github.com/looden-development/zero-module-lab/pull/2).
 
 ## ZML-02 CLI validation evidence
 

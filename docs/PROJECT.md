@@ -30,11 +30,12 @@ settings. Physical hardware access requires separate authorization.
 | ZML-00: Connectivity Preflight | GitHub connectivity, including ZML-00B SSH and local tool checks | Completed |
 | ZML-01: Repository Bootstrap | Six-file documentation baseline and initial commit | Completed (independent review passed) |
 | ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Completed and integrated |
-| ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Acceptance complete. Integration pending. |
-| ZML-04: ENV-II Vertical Slice | First useful module flow, subject to compatibility verification | Planned |
+| ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Completed, integrated and Hardware Verified for the tested configuration |
+| ZML-04A: ENV-II Discovery & Safety Design | Electrical, platform and protocol review | Completed. Mock approved. Live hardware blocked. |
+| ZML-04B: ENV-II Mock Vertical Slice | SHT30/BMP280 protocol logic, mock measurements and graph | Experimental (mock only). [Implementation and safety record](ENV-II.md) |
 
-ENV-II is the preferred first vertical slice. The remaining inventory is outside
-the initial implementation milestone. Later phases require separate authorization.
+The remaining inventory is outside the initial implementation milestone. Later
+phases require separate authorization.
 
 ## Technical debt
 
@@ -84,7 +85,7 @@ official documentation before implementation.
 
 | Module | Planned functionality | Support |
 | --- | --- | --- |
-| M5Stack Unit ENV-II | Temperature, humidity and pressure | Planned |
+| M5Stack Unit ENV-II | Temperature, humidity and pressure | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit Joystick2 | X/Y axes, button and RGB | Planned |
 | M5Stack Unit Scroll | Encoder, button and RGB | Planned |
 | M5Stack Unit Step16 | Rotary position and display | Planned |
