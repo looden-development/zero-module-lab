@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "bus-metadata.hpp"
 #include "evdev-keymap.hpp"
 
 #include <cerrno>
@@ -10,10 +11,13 @@
 #include <linux/input.h>
 #include <poll.h>
 #include <signal.h>
+#include <sys/eventfd.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/signalfd.h>
 #include <unistd.h>
+#include <thread>
+#include <utility>
 #include <vector>
 
 namespace zml {
@@ -26,6 +30,52 @@ struct File {
     File& operator=(const File&) = delete;
 
     const int fd;
+};
+
+class BusRead {
+public:
+    ~BusRead()
+    {
+        if (thread_.joinable()) thread_.join();
+        if (event_ >= 0) close(event_);
+    }
+
+    int event() const { return event_; }
+
+    bool start()
+    {
+        if (event_ < 0) event_ = eventfd(0, EFD_CLOEXEC);
+        if (event_ < 0) return false;
+        try {
+            thread_ = std::thread([this] {
+                try {
+                    result_ = linux_bus_snapshot();
+                } catch (...) {
+                    result_ = {};
+                    result_.failed = true;
+                }
+                while (eventfd_write(event_, 1) != 0 && errno == EINTR) {}
+            });
+        } catch (...) {
+            return false;
+        }
+        return true;
+    }
+
+    BusSnapshot finish()
+    {
+        eventfd_t count{};
+        int rc;
+        do { rc = eventfd_read(event_, &count); } while (rc != 0 && errno == EINTR);
+        thread_.join();
+        if (rc != 0) result_.failed = true;
+        return std::move(result_);
+    }
+
+private:
+    int event_ = -1;
+    BusSnapshot result_;
+    std::thread thread_;
 };
 
 const char* device_path(const char* override_key, const char* launcher_key, const char* fallback)
@@ -200,20 +250,29 @@ int run_platform(App& app)
         return 1;
     }
 
+    BusRead bus;
     Framebuffer framebuffer;
     if (!framebuffer.setup(display.fd)) {
         return 1;
     }
     Frame frame;
     bool changed = true;
-    pollfd descriptors[]{{keyboard.fd, POLLIN, 0}, {stop.fd, POLLIN, 0}};
+    app.use_device_metadata();
+    pollfd descriptors[]{{keyboard.fd, POLLIN, 0}, {stop.fd, POLLIN, 0}, {-1, POLLIN, 0}};
     while (app.screen() != Screen::exit) {
         if (changed) {
             render(app, frame);
             framebuffer.present(frame);
         }
         changed = false;
-        const int ready = poll(descriptors, 2, app.wait_ms());
+        if (app.take_bus_request() && !bus.start()) {
+            BusSnapshot failed;
+            failed.failed = true;
+            changed = app.complete_bus_request(std::move(failed));
+            continue;
+        }
+        descriptors[2].fd = bus.event();
+        const int ready = poll(descriptors, 3, app.wait_ms());
         if (ready < 0) {
             if (errno == EINTR) {
                 continue;
@@ -229,19 +288,22 @@ int run_platform(App& app)
             std::perror("Read shutdown signal");
             return 1;
         }
+        if (descriptors[2].revents & POLLIN) {
+            changed = app.complete_bus_request(bus.finish());
+        }
         if (descriptors[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
             std::fputs("Cardputer Zero keyboard is unavailable.\n", stderr);
             return 1;
         }
         if (!(descriptors[0].revents & POLLIN)) {
-            changed = app.tick();
+            changed = app.tick() || changed;
             continue;
         }
 
         input_event events[16];
         const auto bytes = read(keyboard.fd, events, sizeof events);
         if (bytes < 0 && (errno == EAGAIN || errno == EINTR)) {
-            changed = app.tick();
+            changed = app.tick() || changed;
             continue;
         }
         if (bytes < 0) {
@@ -256,7 +318,7 @@ int run_platform(App& app)
             const auto& event = events[i];
             if (event.type == EV_KEY) {
                 const Key key = map_evdev_key(event.code);
-                if (event.value == 1 || (event.value == 2 && key >= Key::up && key <= Key::right)) {
+                if (event.value == 1 || (event.value == 2 && app.repeats(key))) {
                     changed = app.dispatch(key) || changed;
                 }
             }

@@ -55,6 +55,10 @@ In **Modules → Unit ENV-II**, choose **Mock demo**. Enter starts, pauses or
 resumes the demo. Z/C changes the graphed metric and Esc ends the session.
 The **Live Grove** entry shows the hardware blockers and cannot start a test.
 
+In **Bus Diagnostics**, Z requests a snapshot. F/X chooses a row, Enter opens
+it and Esc goes back. The desktop and headless GUI use a labelled mock. See
+the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
+
 Appearance applies as soon as a setting changes. Enter saves the current
 preview and the screen reports whether it succeeded. If a save fails, the
 preview stays visible for retry and Esc returns to the last saved appearance.
@@ -215,7 +219,7 @@ Their results cover the mock application and userspace ABI.
 The accepted implementation in [PR #3](https://github.com/looden-development/zero-module-lab/pull/3)
 is commit `a7d544591f99fce67d7a76943836007ada69fae1`. Independent code review
 passed and all three required GitHub CI checks passed on that commit. Owner
-acceptance is complete. Integration is pending.
+acceptance is complete. ZML-04B was integrated through PR #3, and post-merge CI passed.
 
 ### ZML-04BV desktop GUI acceptance
 
@@ -458,6 +462,12 @@ cmp build/zml-03/arm64/zero-module-lab build/zml-03/arm64-emu/zero-module-lab
 These emulated userspace tests use the loader and libc from the selected image.
 The CI ARM64 job cross-builds and checks ELF metadata. The native CI jobs
 build and run CTest in Debug and Release.
+
+ZML-05 retains the interpreter and direct libraries from ZML-04B. The metadata
+collector and worker add `GLIBC_2.32`, `GLIBC_2.33`, `GLIBCXX_3.4.11`,
+`GLIBCXX_3.4.20` and `GLIBCXX_3.4.22` to the checked symbol set. The reference
+vendor runtime supplies these versions. The headless tests use a synthetic
+filesystem, including under QEMU. They never run a real inventory.
 
 ## ZML-02H physical acceptance
 

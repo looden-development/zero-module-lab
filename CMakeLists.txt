@@ -18,6 +18,7 @@ endif()
 
 add_library(zml-app STATIC
     src/app.cpp
+    src/bus-diagnostics.cpp
     src/envii.cpp
     src/envii-mock.cpp
     src/icons.cpp
@@ -28,7 +29,9 @@ target_include_directories(zml-app PUBLIC src)
 target_compile_definitions(zml-app PUBLIC "ZML_VERSION=\"${PROJECT_VERSION}-dev\"")
 
 if(cardputer)
-    target_sources(zml-app PRIVATE src/platform-cardputer.cpp)
+    find_package(Threads REQUIRED)
+    target_sources(zml-app PRIVATE src/platform-cardputer.cpp src/bus-metadata.cpp)
+    target_link_libraries(zml-app PRIVATE Threads::Threads)
 else()
     find_package(SDL2 2.0.5 REQUIRED CONFIG)
     target_sources(zml-app PRIVATE src/platform-sdl.cpp)
@@ -64,6 +67,14 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     target_link_libraries(zml-envii-tests PRIVATE zml-app)
     add_test(NAME envii.protocol_and_lifecycle COMMAND zml-envii-tests)
     set_tests_properties(envii.protocol_and_lifecycle PROPERTIES TIMEOUT 10)
+
+    add_executable(zml-bus-tests tests/bus-diagnostics.cpp)
+    if(NOT cardputer)
+        target_sources(zml-bus-tests PRIVATE src/bus-metadata.cpp)
+    endif()
+    target_link_libraries(zml-bus-tests PRIVATE zml-app)
+    add_test(NAME bus.metadata COMMAND zml-bus-tests)
+    set_tests_properties(bus.metadata PROPERTIES TIMEOUT 15)
 
     add_executable(zml-ui-tests tests/ui.cpp)
     target_link_libraries(zml-ui-tests PRIVATE zml-app)
