@@ -6,8 +6,9 @@
 | --- | --- |
 | Protocol | Implements the documented SHT30 `0x44` and BMP280 `0x76` subset for M5Stack Unit ENV-II, SKU U001-B. |
 | Software verification | An in-memory mock exchanges protocol bytes. Native CTest and ARM64 QEMU cover the protocol, failure states, lifecycle and the shared UI. |
+| Owner GUI and mock acceptance | Desktop 16/16 and physical Cardputer Zero 22/22. [Acceptance and runtime baseline](BUILD.md#zml-04b-owner-acceptance) |
 | Electrical compatibility | Unresolved. Direct connection to Cardputer Zero Grove is blocked. |
-| Physical verification | Pending. Support is **Experimental (mock only)** on desktop and ARM64. |
+| Physical ENV-II sensor communication | Unverified. Support is **Experimental (mock only)** on desktop and ARM64. |
 
 The catalog module type identifies ENV-II. The selected route belongs to a test
 session. The application constructs only `MockEnvTransport`. Grove and unknown
@@ -93,3 +94,28 @@ ACK can resolve wiring, ownership or module identity. [Vendor overlay v5](https:
 [M5IOE1 getter](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/m5ioe1-1.0/m5ioe1.c#L349),
 [Linux i2c-dev ownership checks](https://github.com/raspberrypi/linux/blob/rpi-6.18.y/drivers/i2c/i2c-dev.c#L224),
 [hardware safety rules](HARDWARE_SAFETY.md)
+
+### LOW-05 owner electrical evidence
+
+The owner inspected the original M5Stack Unit ENV-II U001-B purchased for a
+M5StickC K016-D. Its PCB is marked `UNIT-ENV II V1.2` and `2020`. Both pull-up
+resistors are marked `472`. The module was disconnected and unpowered for all
+measurements.
+
+| Measurement | Resistance |
+| --- | ---: |
+| VCC to outer R1 pad | Approximately 0 Ω |
+| VCC to inner R1 pad | 4.65 kΩ |
+| VCC to outer R2 pad | Approximately 0 Ω |
+| VCC to inner R2 pad | 4.67 kΩ |
+
+The readings confirm that both resistor supply pads connect to incoming VCC
+on this specimen. Powered bus voltage, signal-side continuity, full electrical
+compatibility and other PCB revisions remain unverified. LOW-05 is closed for
+the recorded evidence. Direct Grove connection and live hardware access remain
+blocked.
+
+The owner sent an official technical inquiry to M5Stack on 2026-12-02 about
+Cardputer Zero electrical compatibility, legacy Units, supported module
+revisions, PaHub and non-invasive compatibility options. Manufacturer
+clarification is pending. No modification of the original module is approved.

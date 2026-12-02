@@ -17,11 +17,14 @@ Zero ARM64. Cardputer Zero CLI support is **Hardware Verified** for the tested
 AArch64 configuration with Debian 13.7 (Trixie), kernel `6.18.39+rpt-rpi-v8`
 and glibc 2.41. ZML-02 is complete and integrated. The graphical shell and
 ZML-03H.1 navigation are **Hardware Verified** for the tested Cardputer Zero
-configuration and behaviors. ZML-03 is integrated. ENV-II is **Experimental
-(mock only)**. Live Grove is blocked. The other 11 modules remain **Planned**.
+configuration and behaviors. ZML-03 is integrated. The ZML-04B mock passed
+owner acceptance on desktop (16/16) and Cardputer Zero (22/22). PR #3 is
+pending owner merge. ENV-II remains **Experimental (mock only)**. Live Grove
+is blocked. The other 11 modules remain **Planned**.
 [CLI physical acceptance record](docs/BUILD.md#zml-02h-physical-acceptance)
 [GUI physical acceptance record](docs/BUILD.md#zml-03h-physical-gui-acceptance)
 [Targeted hardware regression record](docs/BUILD.md#zml-03h1-targeted-hardware-regression)
+[ENV-II mock acceptance and runtime baseline](docs/BUILD.md#zml-04b-owner-acceptance)
 [ENV-II implementation and safety record](docs/ENV-II.md)
 
 ## Build and test

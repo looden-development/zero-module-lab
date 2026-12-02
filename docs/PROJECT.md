@@ -32,7 +32,7 @@ settings. Physical hardware access requires separate authorization.
 | ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Completed and integrated |
 | ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Completed, integrated and Hardware Verified for the tested configuration |
 | ZML-04A: ENV-II Discovery & Safety Design | Electrical, platform and protocol review | Completed. Mock approved. Live hardware blocked. |
-| ZML-04B: ENV-II Mock Vertical Slice | SHT30/BMP280 protocol logic, mock measurements and graph | Experimental (mock only). [Implementation and safety record](ENV-II.md) |
+| ZML-04B: ENV-II Mock Vertical Slice | SHT30/BMP280 protocol logic, mock measurements and graph | Owner acceptance complete on desktop and Cardputer Zero. Owner merge pending. ENV-II remains Experimental (mock only). [Acceptance record](BUILD.md#zml-04b-owner-acceptance) |
 
 The remaining inventory is outside the initial implementation milestone. Later
 phases require separate authorization.
@@ -42,8 +42,14 @@ phases require separate authorization.
 - **LOW-01 — Addressed in ZML-03.** CI checks ARM64 ELF class, architecture,
   interpreter, dynamic dependencies and symbol versions against the reviewed
   runtime requirements.
-- **LOW-04 — Non-blocking.** Investigate desktop RSS and PSS associated with
+- **LOW-04 — Open, non-blocking.** Investigate desktop RSS and PSS associated with
   SDL framebuffer backend selection.
+- **LOW-05 — Closed.** Record the VCC-side pull-up evidence on the owner's
+  unpowered ENV-II V1.2. Electrical compatibility and the manufacturer inquiry
+  remain open. [Owner measurements](ENV-II.md#low-05-owner-electrical-evidence)
+- **LOW-06 — Open, non-blocking.** The SDL startup test expects the mock to
+  sample before its 350 ms quit timer fires. A heavily loaded runner could
+  delay startup or event handling enough to make this timing check fail.
 
 ## Provisional technical direction
 
