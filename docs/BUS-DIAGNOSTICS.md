@@ -69,9 +69,10 @@ verified**. [Linux I2C sysfs](https://docs.kernel.org/i2c/i2c-sysfs.html),
   can produce partial results. The snapshot is a best-effort view of a changing
   kernel inventory. There is no idle worker, continuous refresh or on-disk
   diagnostic log. The worker can coexist with the previous snapshot during
-  refresh. Feature data is expected to add tens of KiB for the reference
-  inventory and stay bounded for larger ones. The ZML-04B reference PSS was
-  about 1.71 MiB. ZML-05 device PSS has not been measured.
+  refresh. The owner observed 1839 KiB PSS at cold Home and 2056 KiB after
+  ten completed refreshes. The runtime record includes the ZML-04B
+  comparison and the measurement limits.
+  [Cardputer Zero diagnostics runtime baseline](BUILD.md#cardputer-zero-diagnostics-runtime-baseline)
 
 ### Worker shutdown (LOW-08)
 
@@ -81,9 +82,26 @@ one is in progress is ignored. Shutdown joins the worker, so an in-progress
 filesystem operation can delay application exit and return to APPLaunch.
 The worker cannot cancel that operation. Entry counts and read sizes are
 bounded, but kernel operation duration has no strict bound. LOW-08 remains
-open and non-blocking.
+open and non-blocking. The owner accepted normal refresh lifecycle and
+APPLaunch restoration. The acceptance did not establish that an indefinitely
+delayed kernel filesystem operation can be cancelled or completed within a
+fixed time.
 
-## Proposed owner acceptance
+## Owner acceptance and verification scope
+
+The owner reported ZML-05V desktop acceptance **PASS (29/29)** on 2026-12-02
+and ZML-05H Cardputer Zero acceptance **PASS (28/28)** on 2026-12-03. Bus
+Diagnostics is **Hardware Verified** for the tested Cardputer Zero
+configuration and the owner-observed metadata-only behavior. [Full acceptance record](BUILD.md#zml-05-owner-acceptance)
+
+Physical presence of arbitrary registered devices, electrical compatibility
+of external modules, free I2C addresses, exclusive peripheral access, actual
+Grove/EXT mode and power, and live external sensor communication are outside
+that verification scope. Active peripheral access and Live Grove remain
+blocked. ENV-II remains **Experimental (mock only)**. The other 11 modules
+remain **Planned**.
+
+## Reusable owner regression checks
 
 - **Desktop.** Verify the MOCK and METADATA ONLY badges, manual refresh,
   numeric ordering, platform mux channels, stable selection, detail and back

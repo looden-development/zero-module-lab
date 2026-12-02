@@ -296,6 +296,114 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
+## ZML-05 owner acceptance
+
+Independent metadata safety review passed for tested commit
+`c75559c1621c65bd5dc08980fd9052e184a9ad3f`. All three required GitHub CI checks
+passed on push and PR for that commit. Owner acceptance is complete.
+Integration through PR #4 is pending. [PR #4](https://github.com/looden-development/zero-module-lab/pull/4)
+
+### ZML-05V desktop acceptance
+
+The owner reported **PASS (29/29)** on 2026-12-02 for the desktop Bus
+Diagnostics GUI and mock metadata behavior.
+
+### ZML-05H Cardputer Zero acceptance
+
+The owner completed physical acceptance on 2026-12-03 and reported
+**PASS (28/28)**. The total includes eight initially incomplete checks
+confirmed during targeted follow-up QA. Bus Diagnostics is **Hardware
+Verified** for the tested Cardputer Zero configuration and the owner's
+observed metadata-only behavior. Active hardware access remains blocked.
+[Verification scope](BUS-DIAGNOSTICS.md#owner-acceptance-and-verification-scope)
+
+| Field | Tested asset |
+| --- | --- |
+| Commit | `c75559c1621c65bd5dc08980fd9052e184a9ad3f` |
+| Build | ARM64 Release |
+| Size | 233,144 bytes |
+| SHA-256 | `55b46abf3a9fcfbc77f37d2502e017f81f97582186a7938a84d8788c59aac260` |
+
+| Owner-reported check | Result |
+| --- | --- |
+| LCD rendering and orientation | PASS |
+| Built-in F/X/Z/C keyboard navigation | PASS |
+| Diagnostics opens without automatic collection | PASS |
+| Visible METADATA ONLY indication | PASS |
+| Physical provider without MOCK label | PASS |
+| Manual Z refresh | PASS |
+| Numeric I2C adapter ordering | PASS |
+| Agreement with current kernel metadata | PASS |
+| Parent and mux relationships and channels | PASS |
+| Shared I2C1 annotation | PASS |
+| Registered clients and drivers | PASS |
+| Separate clients at identical addresses on different adapters | PASS |
+| Character-node presence and access permissions | PASS |
+| SPI inventory and details | PASS |
+| UART inventory and aliases | PASS |
+| Empty versus incomplete inventory distinction | PASS |
+| Grove/EXT control-interface availability | PASS |
+| Mode and power remain Not verified | PASS |
+| Selection preservation across refresh | PASS |
+| GUI responsiveness during refresh | PASS |
+| Leaving Diagnostics during refresh and returning after completion | PASS |
+| Repeated requests during refresh | PASS |
+| All six appearance combinations | PASS |
+| Readability and absence of text overlap | PASS |
+| ENV-II mock regression | PASS |
+| Live ENV-II remains BLOCKED | PASS |
+| Normal exit and APPLaunch restoration | PASS |
+| Controlled interruption and APPLaunch restoration | PASS |
+
+### Cardputer Zero diagnostics runtime baseline
+
+These owner-provided measurements are from ZML PID `10602`. CPU percentages
+are relative to one logical CPU. Runtime performance was accepted within the
+tested scope.
+
+| State | RSS (KiB) | PSS (KiB) |
+| --- | ---: | ---: |
+| Home cold | 3372 | 1839 |
+| Diagnostics before refresh | 3372 | 1840 |
+| First refresh | 4012 | 2044 |
+| Tenth refresh | 4024 | 2056 |
+| Home after Diagnostics | 4024 | 2056 |
+| Diagnostics re-entry | 4024 | 2056 |
+
+| State | CPU | Duration | CPU ticks |
+| --- | ---: | ---: | ---: |
+| Home, first | 0.000% | 30.01 s | 0 |
+| Home, second | 0.033% | 30.04 s | 1 |
+| Diagnostics idle | 0.799% | 30.04 s | 24 |
+| Diagnostics idle repeat | 0.000% | 30.04 s | 0 |
+
+Cold Home PSS was 87 KiB above the ZML-04B reference of 1752 KiB. The first
+refresh increased PSS by 204 KiB from Diagnostics before refresh. PSS rose
+by another 12 KiB between the first and tenth refresh. No further RSS or PSS
+increase was observed after returning Home and re-entering Diagnostics. The
+final observed PSS was 2056 KiB, about 2.01 MiB.
+
+The initial elevated Diagnostics idle CPU reading did not recur. Its cause
+is unverified. Zero recorded ticks does not prove zero CPU consumption.
+These observations do not establish peak resource usage, refresh latency
+or exhaustive absence of memory leaks.
+
+### ZML-05H supervisor software validation
+
+The acceptance supervisor reused the ZML-04BH handoff and monitoring logic.
+Fifteen local substitute scenarios passed. These were software tests of the
+supervisor on the development host.
+
+- Normal exit, candidate startup failure, and controlled interruption.
+- Initially inactive APPLaunch, denied device access, and wrong architecture.
+- Busy device, `fuser` diagnostic, and changed device identity.
+- APPLaunch stop failure, APPLaunch restore failure, and HUP while stopping
+  APPLaunch.
+- HUP, INT, and TERM while ZML was running.
+
+The local candidate digest also matched. Verification rejected both a
+same-size alteration and a wrong-size file. [Reusable APPLaunch handoff](#owner-operated-applaunch-handoff)
+
 ## ZML-03V desktop acceptance
 
 The project owner passed visual and UX acceptance on Arch Linux on 2026-11-30

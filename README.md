@@ -26,6 +26,12 @@ is blocked. The other 11 modules remain **Planned**.
 [Targeted hardware regression record](docs/BUILD.md#zml-03h1-targeted-hardware-regression)
 [ENV-II mock acceptance and runtime baseline](docs/BUILD.md#zml-04b-owner-acceptance)
 [ENV-II implementation and safety record](docs/ENV-II.md)
+
+ZML-05 passed owner acceptance on desktop (29/29) and Cardputer Zero (28/28).
+Bus Diagnostics is **Hardware Verified** for the tested Cardputer Zero
+configuration and observed metadata-only behavior. Active peripheral access
+remains blocked. PR #4 is pending owner merge.
+[Bus Diagnostics acceptance and runtime baseline](docs/BUILD.md#zml-05-owner-acceptance)
 [Bus Diagnostics metadata and safety](docs/BUS-DIAGNOSTICS.md)
 
 ## Build and test
