@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bus-diagnostics.hpp"
 #include "envii.hpp"
 
 #include <array>
@@ -53,10 +54,16 @@ enum class SaveStatus { none, saved, failed, unchanged };
 class App {
 public:
     explicit App(std::filesystem::path config,
-                 MockEnvTransport::Scenario mock = MockEnvTransport::Scenario::normal);
+                 MockEnvTransport::Scenario mock = MockEnvTransport::Scenario::normal,
+                 BusProvider fixture = fixture_bus_snapshot);
     bool dispatch(Key key, EnvTime now = EnvClock::now());
     bool tick(EnvTime now = EnvClock::now());
     int wait_ms(EnvTime now = EnvClock::now()) const;
+    bool repeats(Key key) const
+    {
+        return key >= Key::up && key <= Key::right &&
+               !(screen_ == Screen::diagnostics && key == Key::left);
+    }
 
     Screen screen() const { return screen_; }
     int home_index() const { return home_; }
@@ -69,6 +76,10 @@ public:
     EnvRoute env_route_choice() const { return env_route_choice_; }
     EnvMetric env_metric() const { return env_metric_; }
     const EnvSession& env_session() const { return env_session_; }
+    const BusView& diagnostics() const { return diagnostics_; }
+    void use_device_metadata() { diagnostics_.use_device_metadata(); }
+    bool take_bus_request() { return diagnostics_.take_request(); }
+    bool complete_bus_request(BusSnapshot snapshot);
 
 private:
     bool handle_home(Key key);
@@ -90,6 +101,8 @@ private:
     EnvSession env_session_{env_mock_};
     EnvRoute env_route_choice_ = EnvRoute::mock;
     EnvMetric env_metric_ = EnvMetric::temperature;
+    BusProvider bus_fixture_;
+    BusView diagnostics_;
 };
 
 using Frame = std::array<std::uint32_t, width * height>;

@@ -1,7 +1,8 @@
 # Hardware safety
 
 These rules are mandatory for design, implementation, testing and compatibility claims.
-**No physical hardware access is authorized during ZML-02.** Documentation and
+Physical hardware access requires separate explicit authorization. ZML-05 development
+is limited to software implementation and fixture-based testing. Documentation and
 software tests do not authorize a connection, transaction or device configuration change.
 
 ## Verify before implementation or connection

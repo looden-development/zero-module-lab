@@ -19,8 +19,9 @@ int step(Key key, Key previous, Key next)
 
 } // namespace
 
-App::App(std::filesystem::path config, MockEnvTransport::Scenario mock)
-    : config_(std::move(config)), saved_(load_preferences(config_)), preview_(saved_), env_mock_(mock)
+App::App(std::filesystem::path config, MockEnvTransport::Scenario mock, BusProvider fixture)
+    : config_(std::move(config)), saved_(load_preferences(config_)), preview_(saved_), env_mock_(mock),
+      bus_fixture_(fixture)
 {
 }
 
@@ -39,6 +40,8 @@ bool App::handle_home(Key key)
         preview_ = saved_;
         setting_ = 0;
         save_status_ = SaveStatus::none;
+    } else if (screen_ == Screen::diagnostics) {
+        diagnostics_.enter();
     }
     return true;
 }
@@ -149,6 +152,21 @@ bool App::dispatch(Key key, EnvTime now)
     if (screen_ == Screen::home) {
         return handle_home(key);
     }
+    if (screen_ == Screen::diagnostics) {
+        if (key == Key::back) {
+            if (!diagnostics_.back()) screen_ = Screen::home;
+            return true;
+        }
+        if (key == Key::enter) return diagnostics_.open();
+        if (key == Key::left && diagnostics_.request_refresh()) {
+            if (diagnostics_.mock()) {
+                diagnostics_.take_request();
+                diagnostics_.complete(bus_fixture_());
+            }
+            return true;
+        }
+        return diagnostics_.move(step(key, Key::up, Key::down));
+    }
     if (key == Key::back) {
         if (screen_ == Screen::envii) {
             env_session_.stop();
@@ -171,6 +189,12 @@ bool App::dispatch(Key key, EnvTime now)
         return handle_env(key, now);
     }
     return false;
+}
+
+bool App::complete_bus_request(BusSnapshot snapshot)
+{
+    diagnostics_.complete(std::move(snapshot));
+    return screen_ == Screen::diagnostics;
 }
 
 } // namespace zml

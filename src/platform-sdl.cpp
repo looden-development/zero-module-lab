@@ -99,7 +99,7 @@ int run_platform(App& app)
         changed = false;
         if (event.type == SDL_KEYDOWN) {
             const Key key = map_key(event.key.keysym.sym);
-            if (!event.key.repeat || (key >= Key::up && key <= Key::right)) {
+            if (!event.key.repeat || app.repeats(key)) {
                 changed = app.dispatch(key);
             }
         }

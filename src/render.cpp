@@ -94,6 +94,25 @@ public:
         }
     }
 
+    void fit(int x, int y, int space, std::string_view value, Color color, bool heading = false)
+    {
+        const auto& font = heading ? theme.heading : theme.body;
+        if (text_width(font, value) <= space) {
+            text(x, y, value, color, heading);
+            return;
+        }
+        constexpr std::string_view ellipsis = "...";
+        const int tail = text_width(font, ellipsis);
+        if (space < tail) return;
+        int used = 0;
+        std::size_t length = 0;
+        while (length < value.size() && used + glyph(font, value[length]).advance <= space - tail) {
+            used += glyph(font, value[length++]).advance;
+        }
+        text(x, y, value.substr(0, length), color, heading);
+        text(x + used, y, ellipsis, color, heading);
+    }
+
     void right(int x, int y, std::string_view value, Color color)
     {
         text(x - text_width(theme.body, value), y, value, color);
@@ -338,14 +357,264 @@ void draw_envii(Canvas& c, const App& app)
     }
 }
 
-void draw_diagnostics(Canvas& c)
+std::string_view field(const MetaText& value)
 {
-    c.text(11, 31, "Bus Diagnostics", c.theme.text, true);
-    c.box(10, 56, 300, 64);
-    c.bitmap(20, 70, home_icons[1], c.theme.warning);
-    c.text(43, 62, "Planned", c.theme.warning, true);
-    c.text(44, 87, "Hardware testing is unavailable.", c.theme.text);
-    c.footer("Esc  Home");
+    return value.known() ? std::string_view(value.value) : metadata_label(value.state);
+}
+
+std::string bus_name(unsigned number)
+{
+    return "i2c-" + std::to_string(number);
+}
+
+std::string_view access_label(NodeAccess access)
+{
+    switch (access) {
+    case NodeAccess::allowed: return "Allowed";
+    case NodeAccess::denied: return "Denied";
+    case NodeAccess::unknown: return "Unknown";
+    }
+    return "Unknown";
+}
+
+void diag_title(Canvas& c, const BusView& view, std::string_view title)
+{
+    const std::string_view badge = view.mock() ? "MOCK / METADATA ONLY" : "METADATA ONLY";
+    c.fit(11, 28, 287 - text_width(c.theme.body, badge), title, c.theme.text, true);
+    c.right(309, 28, badge, c.theme.warning);
+}
+
+void diag_field(Canvas& c, int y, std::string_view label, std::string_view value,
+                bool warning = false)
+{
+    c.text(12, y, label, c.theme.muted);
+    const int x = 20 + text_width(c.theme.body, label);
+    c.fit(x, y, 309 - x, value, warning ? c.theme.warning : c.theme.text);
+}
+
+std::string_view section_status(MetaState state, bool partial, bool empty)
+{
+    if (state == MetaState::missing) return "Missing";
+    if (state == MetaState::unreadable) return "Unreadable";
+    if (state == MetaState::inconsistent) return "Error";
+    if (state == MetaState::unsupported) return "Unsupported";
+    if (partial || state == MetaState::limited) return "Partial";
+    return empty ? "Empty" : "Available";
+}
+
+void diag_row(Canvas& c, int y, std::string_view label, std::string_view status, bool selected)
+{
+    c.box(10, y, 300, 17, selected);
+    const int status_width = std::min(152, text_width(c.theme.body, status));
+    c.fit(20, y, 269 - status_width, label, c.theme.text);
+    c.fit(298 - status_width, y, status_width, status, selected ? c.theme.accent : c.theme.muted);
+}
+
+void draw_bus_overview(Canvas& c, const BusView& view)
+{
+    constexpr std::array labels{"I2C adapters", "SPI nodes", "UART nodes", "Grove / EXT safety"};
+    const auto* data = view.snapshot();
+    std::array<std::string_view, labels.size()> states{"-", "-", "-", "Info"};
+    std::string_view line = "Press Z to collect a snapshot.";
+    Color color = c.theme.muted;
+    if (data && data->failed) {
+        line = "Could not collect metadata.";
+        color = c.theme.error;
+    } else if (data) {
+        states[0] = section_status(data->i2c, data->i2c_partial, data->adapters.empty());
+        states[1] = section_status(data->dev, data->dev_partial, data->spi.empty());
+        states[2] = section_status(data->dev, data->dev_partial, data->uart.empty());
+        line = data->i2c_partial || data->dev_partial || data->ports_partial ?
+            "Some metadata is incomplete." : "Presence and safety unverified.";
+    }
+    for (std::size_t row = 0; row < labels.size(); ++row) {
+        diag_row(c, 47 + static_cast<int>(row) * 18, labels[row], states[row], row == view.selection());
+    }
+    c.text(12, 125, line, color);
+}
+
+void empty_bus_list(Canvas& c, const BusView& view, MetaState status, bool partial,
+                    std::string_view empty, std::string_view limitation)
+{
+    const auto* data = view.snapshot();
+    c.box(10, 54, 300, 65);
+    if (!data) {
+        c.text(20, 61, "No snapshot. Press Z.", c.theme.muted);
+    } else if (data->failed) {
+        c.text(20, 61, "Could not collect metadata.", c.theme.error);
+    } else if (status != MetaState::known) {
+        diag_field(c, 62, "Metadata unavailable", metadata_label(status), true);
+    } else if (partial) {
+        c.text(20, 62, "No entries in partial snapshot.", c.theme.warning);
+    } else {
+        c.text(20, 62, empty, c.theme.text);
+    }
+    c.text(20, 85, limitation, c.theme.muted);
+}
+
+void draw_bus_list(Canvas& c, const BusView& view)
+{
+    const auto* data = view.snapshot();
+    const auto page = view.page();
+    const bool i2c = page == BusPage::adapters || page == BusPage::clients;
+    const bool partial = data && (i2c ? data->i2c_partial : data->dev_partial);
+    const auto size = view.count();
+    if (!size) {
+        if (page == BusPage::clients) {
+            empty_bus_list(c, view, MetaState::known, partial, "No registered clients.",
+                           "Physical occupancy unknown.");
+        } else if (page == BusPage::adapters) {
+            empty_bus_list(c, view, data ? data->i2c : MetaState::missing, partial,
+                           "No registered I2C adapters.", "Physical occupancy unknown.");
+        } else {
+            empty_bus_list(c, view, data ? data->dev : MetaState::missing, partial,
+                           "No matching character nodes.", "Connector availability unknown.");
+        }
+        return;
+    }
+    constexpr std::size_t rows = 5;
+    const auto selected = view.selection();
+    const auto first = selected >= rows ? selected - rows + 1 : 0;
+    for (std::size_t i = first; i < std::min(first + rows, size); ++i) {
+        const int y = 47 + static_cast<int>(i - first) * 17;
+        if (page == BusPage::adapters) {
+            const auto& adapter = data->adapters[i];
+            const auto context = adapter.mux.known() && adapter.parent.known() ? "Mux child" :
+                adapter.parent.known() ? "Parent link" : adapter.controller.known() ? "Controller" : "Route unknown";
+            diag_row(c, y, bus_name(adapter.number), context, selected == i);
+        } else if (page == BusPage::clients) {
+            const auto& client = view.adapter()->clients[i];
+            diag_row(c, y, format_address(client.address_code), field(client.name), selected == i);
+        } else {
+            const auto& node = (*view.nodes())[i];
+            diag_row(c, y, "/dev/" + node.name, node.state == MetaState::known ? "Node" :
+                     metadata_label(node.state), selected == i);
+        }
+    }
+    const auto counter = std::to_string(selected + 1) + " / " + std::to_string(size);
+    c.right(309, 133, counter, c.theme.muted);
+    c.text(12, 133, partial ? "Partial snapshot" :
+           page == BusPage::clients ? "Registered kernel clients" : "Metadata snapshot",
+           partial ? c.theme.warning : c.theme.muted);
+}
+
+void draw_adapter(Canvas& c, const BusAdapter& adapter)
+{
+    diag_field(c, 46, "Kernel", field(adapter.name));
+    if (adapter.parent.known()) {
+        diag_field(c, 63, "Parent", bus_name(adapter.parent.value));
+    } else if (adapter.controller.known()) {
+        diag_field(c, 63, "Controller", adapter.controller.value);
+    } else {
+        const auto status = adapter.controller.state != MetaState::unsupported ?
+            adapter.controller.state : adapter.parent.state;
+        diag_field(c, 63, "Parent / controller", metadata_label(status), true);
+    }
+    const auto channel = adapter.channel.known() ? "Ch " + std::to_string(adapter.channel.value) +
+        " / " : adapter.mux.known() ? "Ch " + std::string(metadata_label(adapter.channel.state)) + " / " : "";
+    diag_field(c, 80, "Mux", channel + std::string(field(adapter.mux)));
+    diag_field(c, 97, "Node", "/dev/" + adapter.node.name + "  " + std::string(metadata_label(adapter.node.state)));
+    diag_field(c, 114, "Access", "R " + std::string(access_label(adapter.node.read)) + " / W " +
+               std::string(access_label(adapter.node.write)));
+    c.text(12, 131, adapter.shared_cardputer_bus ? "Shared I2C1. Grove mode unknown." :
+           "Occupancy and safety unknown.", c.theme.warning);
+}
+
+void draw_client(Canvas& c, const BusAdapter& bus, const BusClient& client)
+{
+    diag_field(c, 46, "Registration", bus_name(bus.number) + " / " + format_address(client.address_code));
+    diag_field(c, 63, "Kernel name", field(client.name));
+    diag_field(c, 80, "Driver", client.driver.state == MetaState::missing ? "Unbound" : field(client.driver));
+    const auto internal = internal_client_label(bus, client);
+    diag_field(c, 97, "Board context", internal.empty() ? "Identity unverified" : internal);
+    c.text(12, 115, "Physical presence unverified.", c.theme.warning);
+    c.text(12, 132, "Electrical compatibility unverified.", c.theme.warning);
+}
+
+void draw_bus_node(Canvas& c, const BusNode& node)
+{
+    diag_field(c, 46, "Path", "/dev/" + node.name);
+    diag_field(c, 63, "Node", metadata_label(node.state));
+    if (node.alias_target.state != MetaState::unsupported) {
+        diag_field(c, 80, "Alias target", field(node.alias_target));
+    }
+    diag_field(c, 97, "Access", "R " + std::string(access_label(node.read)) +
+               " / W " + std::string(access_label(node.write)));
+    c.text(12, 115, "Connector routing unverified.", c.theme.warning);
+    c.text(12, 132, "Permissions do not establish safety.", c.theme.warning);
+}
+
+void draw_bus_ports(Canvas& c, const BusView& view)
+{
+    const auto* data = view.snapshot();
+    const bool shared = data && std::any_of(data->adapters.begin(), data->adapters.end(),
+                                         [](const auto& bus) { return bus.shared_cardputer_bus; });
+    c.box(10, 48, 300, 93);
+    c.text(20, 53, "Mode / power: Not verified", c.theme.text);
+    c.text(20, 71, shared ? "Grove I2C shares I2C1 with EXT." : "Check shared-bus routing before use.", c.theme.warning);
+    c.text(20, 89, "Metadata does not authorize access.", c.theme.muted);
+    c.text(20, 107, "Live ENV-II: BLOCKED", c.theme.error, true);
+    c.text(20, 125, "Control values not read.", c.theme.muted);
+}
+
+void draw_bus_controls(Canvas& c, const BusView& view)
+{
+    const auto* data = view.snapshot();
+    for (std::size_t i = 0; i < port_controls.size(); ++i) {
+        const auto state = data ? metadata_label(data->controls[i]) : "No snapshot";
+        diag_field(c, 48 + static_cast<int>(i) * 18, port_controls[i], state);
+    }
+    c.text(12, 128, "Mode / power: Not verified", c.theme.warning);
+}
+
+void draw_diagnostics(Canvas& c, const BusView& view)
+{
+    const auto page = view.page();
+    const auto* adapter = view.adapter();
+    const auto* client = view.client();
+    const auto* node = view.node();
+    std::string_view hint = "Z Refresh    Esc Back";
+    switch (page) {
+    case BusPage::overview:
+        diag_title(c, view, "Bus Diagnostics");
+        draw_bus_overview(c, view);
+        hint = "F/X Move  Enter Open  Z Refresh  Esc";
+        break;
+    case BusPage::adapters:
+    case BusPage::clients:
+    case BusPage::spi:
+    case BusPage::uart:
+        diag_title(c, view, page == BusPage::adapters ? "I2C adapters" :
+                   page == BusPage::clients ? "Kernel clients" :
+                   page == BusPage::spi ? "SPI nodes" : "UART nodes");
+        draw_bus_list(c, view);
+        hint = "F/X Move  Enter Open  Z Refresh  Esc";
+        break;
+    case BusPage::adapter:
+        diag_title(c, view, bus_name(adapter->number));
+        draw_adapter(c, *adapter);
+        hint = "Enter Clients  Z Refresh  Esc Back";
+        break;
+    case BusPage::client:
+        diag_title(c, view, "Client detail");
+        draw_client(c, *adapter, *client);
+        break;
+    case BusPage::spi_node:
+    case BusPage::uart_node:
+        diag_title(c, view, "Node detail");
+        draw_bus_node(c, *node);
+        break;
+    case BusPage::ports:
+        diag_title(c, view, "Grove / EXT");
+        draw_bus_ports(c, view);
+        hint = "Enter Controls  Z Refresh  Esc Back";
+        break;
+    case BusPage::controls:
+        diag_title(c, view, "Port controls");
+        draw_bus_controls(c, view);
+        break;
+    }
+    c.footer(view.pending() ? "Collecting metadata...   Esc Back" : hint);
 }
 
 void draw_settings(Canvas& c, const App& app)
@@ -417,7 +686,7 @@ void render(const App& app, Frame& frame)
     case Screen::catalog: draw_catalog(c, app); break;
     case Screen::details: draw_details(c, modules[app.module_index()], app.env_route_choice()); break;
     case Screen::envii: draw_envii(c, app); break;
-    case Screen::diagnostics: draw_diagnostics(c); break;
+    case Screen::diagnostics: draw_diagnostics(c, app.diagnostics()); break;
     case Screen::settings: draw_settings(c, app); break;
     case Screen::about: draw_about(c); break;
     case Screen::exit: break;

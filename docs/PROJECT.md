@@ -32,7 +32,8 @@ settings. Physical hardware access requires separate authorization.
 | ZML-02: Build & Platform Foundation | Build foundation and early target environment verification | Completed and integrated |
 | ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Completed, integrated and Hardware Verified for the tested configuration |
 | ZML-04A: ENV-II Discovery & Safety Design | Electrical, platform and protocol review | Completed. Mock approved. Live hardware blocked. |
-| ZML-04B: ENV-II Mock Vertical Slice | SHT30/BMP280 protocol logic, mock measurements and graph | Owner acceptance complete on desktop and Cardputer Zero. Owner merge pending. ENV-II remains Experimental (mock only). [Acceptance record](BUILD.md#zml-04b-owner-acceptance) |
+| ZML-04B: ENV-II Mock Vertical Slice | SHT30/BMP280 protocol logic, mock measurements and graph | Owner acceptance complete and integrated through PR #3. ENV-II remains Experimental (mock only). [Acceptance record](BUILD.md#zml-04b-owner-acceptance) |
+| ZML-05: Safe Bus Diagnostics | Manual metadata-only I2C, SPI, UART and Grove/EXT inventory | Owner acceptance complete on desktop and Cardputer Zero. Hardware Verified for the tested configuration and observed metadata-only behavior. Owner merge pending. [Acceptance record](BUILD.md#zml-05-owner-acceptance) |
 
 The remaining inventory is outside the initial implementation milestone. Later
 phases require separate authorization.
@@ -50,6 +51,12 @@ phases require separate authorization.
 - **LOW-06 — Open, non-blocking.** The SDL startup test expects the mock to
   sample before its 350 ms quit timer fires. A heavily loaded runner could
   delay startup or event handling enough to make this timing check fail.
+- **LOW-07 — Closed in ZML-05.1.** Empty partial I2C, SPI and UART snapshots
+  are identified separately from complete empty inventories.
+- **LOW-08 — Open, non-blocking.** Shutdown waits for the metadata worker.
+  In-progress filesystem operations cannot be cancelled by the worker and
+  their duration is not strictly bounded. Normal refresh and APPLaunch
+  restoration passed owner acceptance. [Worker shutdown](BUS-DIAGNOSTICS.md#worker-shutdown-low-08)
 
 ## Provisional technical direction
 

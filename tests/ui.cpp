@@ -63,7 +63,9 @@ void home_and_catalog(const fs::path& config)
     check(!app.dispatch(Key::up), "Home top stays bounded");
     check(app.dispatch(Key::down) && app.home_index() == 1, "Home moves down");
     check(app.dispatch(Key::enter) && app.screen() == Screen::diagnostics, "Enter opens diagnostics");
-    check(!app.dispatch(Key::enter), "Diagnostics has no hardware action");
+    check(app.dispatch(Key::enter) && app.diagnostics().page() == BusPage::adapters &&
+          !app.diagnostics().snapshot() && !app.dispatch(Key::enter), "Diagnostics starts without a snapshot");
+    check(app.dispatch(Key::back) && app.diagnostics().page() == BusPage::overview, "Inventory returns to overview");
     check(app.dispatch(Key::back) && app.screen() == Screen::home, "Diagnostics returns Home");
     check(app.dispatch(Key::four) && app.screen() == Screen::about, "Home shortcut opens About");
     check(app.dispatch(Key::back) && app.screen() == Screen::home, "About returns Home");
@@ -240,6 +242,157 @@ void envii_appearance(const fs::path& config, const fs::path& screenshots, const
     capture(partial, "partial");
 }
 
+BusSnapshot unavailable_bus()
+{
+    BusSnapshot data;
+    data.i2c = MetaState::unreadable;
+    return data;
+}
+
+BusSnapshot failed_bus()
+{
+    BusSnapshot data;
+    data.failed = true;
+    return data;
+}
+
+BusSnapshot partial_bus()
+{
+    auto data = fixture_bus_snapshot();
+    data.i2c_partial = true;
+    data.adapters[1].name.value = std::string(220, 'W');
+    data.adapters[1].clients[0].name.value = std::string(220, 'M');
+    return data;
+}
+
+void bus_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    Frame frame;
+    const auto capture = [&](const App& app, const char* name, bool all = false) {
+        render(app, frame);
+        if (!screenshots.empty() && (all || prefix == "digital-lab-dark")) {
+            image(screenshots / (prefix + "-bus-" + name + ".ppm"), frame);
+        }
+    };
+    App app(config);
+    check(app.dispatch(Key::two) && app.diagnostics().mock(), "Diagnostics fixture is explicitly marked mock");
+    capture(app, "before-refresh");
+    const Frame idle = frame;
+    check(app.dispatch(Key::left), "Z refreshes diagnostics");
+    capture(app, "overview", true);
+    check(frame != idle, "Overview changes when the snapshot arrives");
+    check(app.dispatch(Key::enter) && app.diagnostics().page() == BusPage::adapters, "Open I2C inventory");
+    capture(app, "i2c-adapters");
+    check(app.dispatch(Key::enter) && app.diagnostics().adapter()->number == 0, "Open mux child");
+    capture(app, "platform-mux");
+    check(app.dispatch(Key::enter) && app.diagnostics().count() == 0, "Empty client list for adapter zero");
+    capture(app, "empty");
+    check(app.dispatch(Key::back) && app.dispatch(Key::back) && app.dispatch(Key::down) &&
+          app.dispatch(Key::enter) && app.diagnostics().adapter()->shared_cardputer_bus, "Open shared I2C1");
+    capture(app, "i2c-adapter-detail");
+    check(app.dispatch(Key::enter) && app.diagnostics().count() == 6, "Open six kernel clients");
+    capture(app, "i2c-clients");
+    check(app.dispatch(Key::down) && app.dispatch(Key::down) && app.dispatch(Key::enter) &&
+          app.diagnostics().client()->address_code == 0x34, "Open client details");
+    capture(app, "i2c-client-detail");
+    for (int i = 0; i < 4; ++i) app.dispatch(Key::back);
+    check(app.diagnostics().page() == BusPage::overview, "Return to diagnostics overview");
+    check(app.dispatch(Key::down) && app.dispatch(Key::enter) && app.diagnostics().page() == BusPage::spi,
+          "Open SPI inventory");
+    capture(app, "spi");
+    app.dispatch(Key::enter);
+    capture(app, "spi-node-detail");
+    app.dispatch(Key::back);
+    app.dispatch(Key::back);
+    check(app.dispatch(Key::down) && app.dispatch(Key::enter) && app.diagnostics().page() == BusPage::uart,
+          "Open UART inventory");
+    capture(app, "uart");
+    app.dispatch(Key::down);
+    app.dispatch(Key::enter);
+    capture(app, "uart-alias");
+    app.dispatch(Key::back);
+    app.dispatch(Key::back);
+    check(app.dispatch(Key::down) && app.dispatch(Key::enter) && app.diagnostics().page() == BusPage::ports,
+          "Open Grove and EXT safety");
+    capture(app, "safety");
+    app.dispatch(Key::enter);
+    capture(app, "port-controls");
+
+    for (const auto& fixture : std::array<std::pair<BusProvider, const char*>, 3>{
+             {{unavailable_bus, "unavailable"}, {failed_bus, "error"}, {partial_bus, "partial"}}}) {
+        App state(config, MockEnvTransport::Scenario::normal, fixture.first);
+        state.dispatch(Key::two);
+        state.dispatch(Key::left);
+        state.dispatch(Key::enter);
+        capture(state, fixture.second);
+        if (state.diagnostics().count()) {
+            state.dispatch(Key::down);
+            state.dispatch(Key::enter);
+            capture(state, "long-name");
+            state.dispatch(Key::enter);
+            capture(state, "long-client-list");
+            state.dispatch(Key::enter);
+            capture(state, "long-client-detail");
+        }
+    }
+}
+
+void empty_bus_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    constexpr std::array pages{BusPage::adapters, BusPage::spi, BusPage::uart};
+    constexpr std::array names{"i2c", "spi", "uart"};
+    const auto empty = [] {
+        BusSnapshot snapshot;
+        snapshot.i2c = snapshot.dev = MetaState::known;
+        return snapshot;
+    }();
+    App app(config);
+    Frame reference, frame;
+    check(app.dispatch(Key::two), "Open diagnostics for empty inventories");
+    for (std::size_t i = 0; i < pages.size(); ++i) {
+        if (i != 0) check(app.dispatch(Key::down), "Select the next empty inventory");
+        check(app.dispatch(Key::enter) && app.diagnostics().page() == pages[i], "Open the empty inventory");
+        const bool i2c = pages[i] == BusPage::adapters;
+        auto partial = empty;
+        (i2c ? partial.i2c_partial : partial.dev_partial) = true;
+        auto unrelated = empty;
+        (i2c ? unrelated.dev_partial : unrelated.i2c_partial) = true;
+
+        app.complete_bus_request(empty);
+        render(app, reference);
+        app.complete_bus_request(unrelated);
+        render(app, frame);
+        check(frame == reference, "An incomplete sibling section does not change complete empty wording");
+        app.complete_bus_request(partial);
+        render(app, frame);
+        check(frame != reference, "An empty partial inventory differs from a complete empty inventory");
+        if (!screenshots.empty()) {
+            image(screenshots / (prefix + "-bus-empty-partial-" + names[i] + ".ppm"), frame);
+        }
+
+        for (const auto state : {MetaState::missing, MetaState::unreadable, MetaState::inconsistent,
+                                 MetaState::limited, MetaState::unsupported}) {
+            auto unavailable = empty;
+            (i2c ? unavailable.i2c : unavailable.dev) = state;
+            app.complete_bus_request(unavailable);
+            render(app, reference);
+            (i2c ? unavailable.i2c_partial : unavailable.dev_partial) = true;
+            app.complete_bus_request(unavailable);
+            render(app, frame);
+            check(frame == reference, "Partial flag preserves the specific unavailable reason");
+        }
+        auto failure = empty;
+        failure.failed = true;
+        app.complete_bus_request(failure);
+        render(app, reference);
+        partial.failed = true;
+        app.complete_bus_request(partial);
+        render(app, frame);
+        check(frame == reference, "Failed snapshot takes precedence over the partial flag");
+        check(app.dispatch(Key::back), "Return from the empty inventory");
+    }
+}
+
 void appearances(const fs::path& config, const fs::path& screenshots)
 {
     Frame frame;
@@ -300,6 +453,8 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             app.dispatch(Key::four);
             capture("about");
             envii_appearance(config, screenshots, prefix);
+            bus_appearance(config, screenshots, prefix);
+            empty_bus_appearance(config, screenshots, prefix);
         }
     }
 }
