@@ -1,4 +1,4 @@
-#include "app.hpp"
+#include "sdl-input.hpp"
 
 #include <SDL.h>
 #include <algorithm>
@@ -7,24 +7,6 @@
 
 namespace zml {
 namespace {
-
-Key map_key(SDL_Keycode code)
-{
-    switch (code) {
-    case SDLK_f: case SDLK_w: case SDLK_UP: return Key::up;
-    case SDLK_x: case SDLK_s: case SDLK_DOWN: return Key::down;
-    case SDLK_z: case SDLK_a: case SDLK_LEFT: return Key::left;
-    case SDLK_c: case SDLK_d: case SDLK_RIGHT: return Key::right;
-    case SDLK_RETURN: case SDLK_KP_ENTER: return Key::enter;
-    case SDLK_ESCAPE: return Key::back;
-    case SDLK_1: return Key::one;
-    case SDLK_2: return Key::two;
-    case SDLK_3: return Key::three;
-    case SDLK_4: return Key::four;
-    case SDLK_5: return Key::five;
-    default: return Key::none;
-    }
-}
 
 int sdl_error()
 {
@@ -74,6 +56,18 @@ int run_platform(App& app)
         return sdl_error();
     }
 
+    struct TextInput {
+        TextInput() { SDL_StopTextInput(); }
+        ~TextInput() { SDL_StopTextInput(); }
+        void update(bool enabled)
+        {
+            if (enabled == active) return;
+            if (enabled) SDL_StartTextInput();
+            else SDL_StopTextInput();
+            active = enabled;
+        }
+        bool active = false;
+    } text_input;
     bool changed = true;
     bool redraw = true;
     while (app.screen() != Screen::exit) {
@@ -96,13 +90,8 @@ int run_platform(App& app)
         if (event.type == SDL_QUIT) {
             return 0;
         }
-        changed = false;
-        if (event.type == SDL_KEYDOWN) {
-            const Key key = map_key(event.key.keysym.sym);
-            if (!event.key.repeat || app.repeats(key)) {
-                changed = app.dispatch(key);
-            }
-        }
+        changed = handle_sdl_input(app, event);
+        text_input.update(app.wants_text());
         changed = app.tick() || changed;
         redraw = changed || (event.type == SDL_WINDOWEVENT &&
                  (event.window.event == SDL_WINDOWEVENT_EXPOSED ||

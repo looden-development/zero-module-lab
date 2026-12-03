@@ -33,7 +33,8 @@ settings. Physical hardware access requires separate authorization.
 | ZML-03: Application Shell | Graphical shell, module catalog and appearance settings | Completed, integrated and Hardware Verified for the tested configuration |
 | ZML-04A: ENV-II Discovery & Safety Design | Electrical, platform and protocol review | Completed. Mock approved. Live hardware blocked. |
 | ZML-04B: ENV-II Mock Vertical Slice | SHT30/BMP280 protocol logic, mock measurements and graph | Owner acceptance complete and integrated through PR #3. ENV-II remains Experimental (mock only). [Acceptance record](BUILD.md#zml-04b-owner-acceptance) |
-| ZML-05: Safe Bus Diagnostics | Manual metadata-only I2C, SPI, UART and Grove/EXT inventory | Owner acceptance complete on desktop and Cardputer Zero. Hardware Verified for the tested configuration and observed metadata-only behavior. Owner merge pending. [Acceptance record](BUILD.md#zml-05-owner-acceptance) |
+| ZML-05: Safe Bus Diagnostics | Manual metadata-only I2C, SPI, UART and Grove/EXT inventory | Owner acceptance complete on desktop and Cardputer Zero. Hardware Verified for the tested configuration and observed metadata-only behavior. Integrated through PR #4. [Acceptance record](BUILD.md#zml-05-owner-acceptance) |
+| ZML-06A: Lab Sessions Foundation | Manage named templates and persist versioned module-instance configuration and planned routes | Desktop owner QA passed 37/37 on ZML-06A.1. ZML-06A.2 Home shortcuts await targeted owner QA. No topology editing, execution or hardware authorization. [Acceptance record](BUILD.md#zml-06av-desktop-acceptance) |
 
 The remaining inventory is outside the initial implementation milestone. Later
 phases require separate authorization.
@@ -57,6 +58,12 @@ phases require separate authorization.
   In-progress filesystem operations cannot be cancelled by the worker and
   their duration is not strictly bounded. Normal refresh and APPLaunch
   restoration passed owner acceptance. [Worker shutdown](BUS-DIAGNOSTICS.md#worker-shutdown-low-08)
+- **LOW-09 — Open, non-blocking.** Explicit session loads and saves run in the
+  GUI thread. Slow filesystem operations, including `fsync`, may temporarily
+  delay responsiveness.
+- **LOW-10 — Closed in ZML-06A.1.** Fault injection verifies pre-publication
+  preservation, uncertain durability after a directory sync failure, and
+  sync-only retry. This is not a physical crash test. [Session storage](LAB-SESSIONS.md#location-and-failure-behavior)
 
 ## Provisional technical direction
 

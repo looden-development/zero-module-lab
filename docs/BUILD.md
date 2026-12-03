@@ -35,8 +35,10 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 ./build/zml-03/debug/zml-ui-tests --screenshots build/zml-03/ppm
 ```
 
-The native-resolution PPMs include ENV-II states for all six appearance
-combinations. See the [ENV-II implementation and safety record](ENV-II.md).
+The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
+appearance combinations, including empty, editor, duplicate, delete and
+storage errors. See the [ENV-II implementation record](ENV-II.md) and
+[Lab Sessions controls and persistence](LAB-SESSIONS.md).
 
 ### Keyboard and appearance
 
@@ -46,7 +48,7 @@ combinations. See the [ENV-II implementation and safety record](ENV-II.md).
 | Z/C (alternatives A/D or Left/Right) | Change the focused setting left/right |
 | Enter | Open the selection or save the appearance preview |
 | Esc | Back. In Settings, discard changes made since the last save |
-| 1–5 | Open a Home item directly. Key 5 exits |
+| 1–6 | Open Modules, Lab Sessions, Bus Diagnostics, Settings, About or Exit in visual Home order |
 
 The primary letter bindings match Zero Performance Manager (ZPM) and work
 without Fn in SDL2 and evdev.
@@ -58,6 +60,11 @@ The **Live Grove** entry shows the hardware blockers and cannot start a test.
 In **Bus Diagnostics**, Z requests a snapshot. F/X chooses a row, Enter opens
 it and Esc goes back. The desktop and headless GUI use a labelled mock. See
 the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
+
+In **Lab Sessions**, Enter opens a template or edits its name. During text
+entry, letters and digits type instead of navigating. Backspace edits and
+Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
+keyboard modifiers, storage, and the proposed owner acceptance checks.
 
 Appearance applies as soon as a setting changes. Enter saves the current
 preview and the screen reports whether it succeeded. If a save fails, the
@@ -113,7 +120,7 @@ monospace text. [Font license](DEJAVU_LICENSE.txt)
 On the reference image the vendor udev rules identify the built-in panel as
 `/dev/fb_lcd` and its evdev keyboard as `/dev/input/cardputer-zero-internal`.
 The keyboard also has a documented legacy by-path alias. The v5 device-tree
-keymap exposes F/X/Z/C, W/A/S/D, Enter, Esc and 1–5 as Linux key codes.
+keymap exposes F/X/Z/C, W/A/S/D, Enter, Esc and 1–6 as Linux key codes.
 The Fn arrow layer sends Up/Down/Left/Right from F/X/Z/C respectively.
 [Panel rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/st7789v-1.0/99-cardputer-zero-lcd.rules)
 [Keyboard rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/tca8418-1.0/99-cardputer-zero-keyboard.rules)
@@ -296,12 +303,21 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
+## ZML-06AV desktop acceptance
+
+The project owner reported desktop HUMAN QA **PASS (37/37)** for
+ZML-06A.1 commit `26f0a1d9f59fb0290c446fc75bb7484ccc57d1e5` (PR #5).
+This result applies to that build. The owner requested sequential Home
+shortcuts afterward. The revised ZML-06A.2 mappings await targeted owner
+QA and no Cardputer Zero acceptance is claimed here.
+[Lab Sessions owner checks](LAB-SESSIONS.md#safety-and-owner-acceptance)
+
 ## ZML-05 owner acceptance
 
 Independent metadata safety review passed for tested commit
 `c75559c1621c65bd5dc08980fd9052e184a9ad3f`. All three required GitHub CI checks
 passed on push and PR for that commit. Owner acceptance is complete.
-Integration through PR #4 is pending. [PR #4](https://github.com/looden-development/zero-module-lab/pull/4)
+Integrated through PR #4. Post-merge CI passed. [PR #4](https://github.com/looden-development/zero-module-lab/pull/4)
 
 ### ZML-05V desktop acceptance
 
@@ -559,15 +575,20 @@ the image and the extracted partition.
 )
 
 # Use the same toolchain PATH as for the ARM64 Release build.
-cmake -S . -B build/zml-03/arm64-emu -DCMAKE_BUILD_TYPE=Release \
+runtime="$PWD/build/vendor/runtime/usr/lib/aarch64-linux-gnu"
+loader="$PWD/build/vendor/vendor-ld-linux-aarch64.so.1"
+install -m 755 "$runtime/ld-linux-aarch64.so.1" "$loader"
+cmake -S . -B build/arm64-emu -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake \
-  "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-cpu;cortex-a53;-L;$PWD/build/vendor/runtime"
-cmake --build build/zml-03/arm64-emu --parallel
-ctest --test-dir build/zml-03/arm64-emu --output-on-failure --no-tests=error
-cmp build/zml-03/arm64/zero-module-lab build/zml-03/arm64-emu/zero-module-lab
+  "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-cpu;cortex-a53;-L;/;$loader;--library-path;$runtime"
+cmake --build build/arm64-emu --parallel
+ctest --test-dir build/arm64-emu --output-on-failure --no-tests=error
+cmp build/zml-03/arm64/zero-module-lab build/arm64-emu/zero-module-lab
 ```
 
 These emulated userspace tests use the loader and libc from the selected image.
+Invoking the loader explicitly avoids QEMU prefix remapping of the filesystem
+root, which would otherwise affect descriptor-relative session storage tests.
 The CI ARM64 job cross-builds and checks ELF metadata. The native CI jobs
 build and run CTest in Debug and Release.
 
@@ -576,6 +597,11 @@ collector and worker add `GLIBC_2.32`, `GLIBC_2.33`, `GLIBCXX_3.4.11`,
 `GLIBCXX_3.4.20` and `GLIBCXX_3.4.22` to the checked symbol set. The reference
 vendor runtime supplies these versions. The headless tests use a synthetic
 filesystem, including under QEMU. They never run a real inventory.
+
+ZML-06A retains the same interpreter and direct libraries. User-local session
+storage adds `GLIBC_2.25` for `getrandom` and `GLIBC_2.28` for
+`renameat2`. The reference vendor runtime supplies both versions. The native
+and QEMU session tests use temporary directories, not owner data or hardware.
 
 ## ZML-02H physical acceptance
 

@@ -1,4 +1,4 @@
-#include "app.hpp"
+#include "sdl-input.hpp"
 
 #include <SDL.h>
 #include <cstdio>
@@ -19,7 +19,7 @@ bool navigate(SDL_Keycode up, SDL_Keycode down, SDL_Keycode left, SDL_Keycode ri
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
     const SDL_Keycode keys[]{
         SDLK_1, down, down, down, down, down, down, up, SDLK_RETURN, SDLK_ESCAPE, SDLK_ESCAPE,
-        down, down, SDLK_RETURN, left, right, right, down, right, up,
+        down, down, down, SDLK_RETURN, left, right, right, down, right, up,
     };
     for (const auto key : keys) {
         if (!press(key)) {
@@ -33,6 +33,54 @@ bool navigate(SDL_Keycode up, SDL_Keycode down, SDL_Keycode left, SDL_Keycode ri
            app.module_index() == 5 && app.first_module() == 2 &&
            app.screen() == zml::Screen::settings && app.setting_index() == 0 &&
            app.appearance() == zml::Preferences{zml::Skin::industrial, zml::Mode::light};
+}
+
+constexpr SDL_Keycode home_digits[]{SDLK_1, SDLK_2, SDLK_3, SDLK_4, SDLK_5, SDLK_6};
+
+bool direct_home()
+{
+    using zml::Screen;
+    constexpr Screen expected[]{Screen::catalog, Screen::sessions, Screen::diagnostics,
+                                Screen::settings, Screen::about, Screen::exit};
+    for (std::size_t i = 0; i < std::size(home_digits); ++i) {
+        zml::App app({});
+        SDL_Event event{};
+        event.type = SDL_KEYDOWN;
+        event.key.keysym.sym = home_digits[i];
+        if (!zml::handle_sdl_input(app, event) || app.screen() != expected[i] ||
+            app.home_index() != static_cast<int>(i)) return false;
+    }
+    return true;
+}
+
+bool edit_session()
+{
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_Event quit{};
+    quit.type = SDL_QUIT;
+    zml::App app({});
+    if (!press(SDLK_2) || !press(SDLK_RETURN) || !press(SDLK_x)) return false;
+    for (const auto key : home_digits) {
+        if (!press(key)) return false;
+    }
+    if (SDL_PushEvent(&quit) != 1 || zml::run_platform(app) != 0 ||
+        app.screen() != zml::Screen::sessions || !app.wants_text() || !app.sessions().name().empty()) {
+        return false;
+    }
+
+    // SDL2-compat cannot enqueue synthesized text using SDL_PushEvent.
+    SDL_Event event{};
+    event.type = SDL_TEXTINPUT;
+    std::snprintf(event.text.text, sizeof event.text.text, "%s", "FxZc WASD 123456-_!");
+    if (!zml::handle_sdl_input(app, event)) return false;
+    event = {};
+    event.type = SDL_KEYDOWN;
+    event.key.keysym.sym = SDLK_BACKSPACE;
+    if (!zml::handle_sdl_input(app, event)) return false;
+    event.key.keysym.sym = SDLK_RETURN;
+    return zml::handle_sdl_input(app, event) && app.wants_text() &&
+           app.sessions().name() == "FxZc WASD 123456-" &&
+           app.sessions().result() == zml::SessionResult::unavailable;
 }
 
 Uint32 stop_demo(Uint32, void*)
@@ -69,13 +117,14 @@ int main()
         return 1;
     }
 
-    const bool navigated = navigate(SDLK_f, SDLK_x, SDLK_z, SDLK_c) &&
+    const bool navigated = direct_home() && navigate(SDLK_f, SDLK_x, SDLK_z, SDLK_c) &&
                            navigate(SDLK_w, SDLK_s, SDLK_a, SDLK_d) &&
                            navigate(SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT);
+    const bool edited = edit_session();
     const bool sampled = scheduled_demo();
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
     zml::App app({});
-    const bool exited = press(SDLK_5) && zml::run_platform(app) == 0 &&
+    const bool exited = press(SDLK_6) && zml::run_platform(app) == 0 &&
                         app.screen() == zml::Screen::exit;
     SDL_Quit();
     if (!navigated) {
@@ -87,5 +136,8 @@ int main()
     if (!sampled) {
         std::fputs("Simulator did not sample on its timed wakeup.\n", stderr);
     }
-    return navigated && exited && sampled ? 0 : 1;
+    if (!edited) {
+        std::fputs("Simulator text input did not isolate navigation or preserve the draft.\n", stderr);
+    }
+    return navigated && exited && sampled && edited ? 0 : 1;
 }
