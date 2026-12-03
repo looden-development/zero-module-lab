@@ -2,6 +2,7 @@
 #include "evdev-keymap.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <cstdio>
 #include <fcntl.h>
@@ -12,6 +13,43 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utility>
+
+namespace {
+
+enum class StorageFault { none, chmod_error, chmod_ignored, file_sync, directory_sync };
+StorageFault storage_fault = StorageFault::none;
+
+} // namespace
+
+// Inject only in this test executable. The application links the real syscalls.
+extern "C" int __real_fchmod(int fd, mode_t mode);
+extern "C" int __real_fsync(int fd);
+
+extern "C" int __wrap_fchmod(int fd, mode_t mode)
+{
+    if (storage_fault == StorageFault::chmod_error || storage_fault == StorageFault::chmod_ignored) {
+        const auto fault = std::exchange(storage_fault, StorageFault::none);
+        if (fault == StorageFault::chmod_ignored) return 0;
+        errno = EPERM;
+        return -1;
+    }
+    return __real_fchmod(fd, mode);
+}
+
+extern "C" int __wrap_fsync(int fd)
+{
+    if (storage_fault == StorageFault::file_sync || storage_fault == StorageFault::directory_sync) {
+        struct stat info{};
+        if (fstat(fd, &info) == 0 &&
+            (storage_fault == StorageFault::file_sync ? S_ISREG(info.st_mode) : S_ISDIR(info.st_mode))) {
+            storage_fault = StorageFault::none;
+            errno = EIO;
+            return -1;
+        }
+    }
+    return __real_fsync(fd);
+}
 
 namespace {
 
@@ -55,6 +93,139 @@ void write(const fs::path& path, const std::string& data, mode_t mode = 0600)
 }
 
 std::string id(char ch) { return std::string(32, ch); }
+
+struct ScopedUmask {
+    explicit ScopedUmask(mode_t mask) : original(umask(mask)) {}
+    ~ScopedUmask() { umask(original); }
+    const mode_t original;
+};
+
+struct stat properties(const fs::path& path)
+{
+    struct stat info{};
+    check(stat(path.c_str(), &info) == 0, "Inspect fixture inode and mode");
+    return info;
+}
+
+void check_reopen(const fs::path& directory, const LabSession& expected)
+{
+    const auto path = directory / (expected.id + ".zml");
+    check((properties(path).st_mode & 07777) == 0600, "Published record is exactly mode 0600");
+    check(encode_session(expected) == read(path), "Owner can reopen the exact published bytes");
+    const auto loaded = SessionStore(directory).load();
+    check(!loaded.unavailable && loaded.skipped == 0 && loaded.records.size() == 1 &&
+          encode_session(loaded.records.front()) == encode_session(expected), "Reopen through a fresh session store");
+}
+
+void storage_umask(const fs::path& base)
+{
+    const LabSession item{id('a'), "First record", {}};
+    for (const mode_t mask : {0022, 0077}) {
+        const auto directory = base / ("normal-" + std::to_string(mask)) / "sessions";
+        const auto result = [&] {
+            const ScopedUmask scoped(mask);
+            return SessionStore(directory).create(item);
+        }();
+        check(result == SessionResult::ok, "Umask 0022 and 0077 allow first-time creation");
+        check((properties(directory).st_mode & 0777) == 0700, "New session directory is private");
+        check_reopen(directory, item);
+    }
+
+    const auto directory = base / "existing-private";
+    check(mkdir(directory.c_str(), 0700) == 0, "Create an existing private directory for restrictive umask");
+    const SessionStore store(directory);
+    const auto create = [&] {
+        const ScopedUmask scoped(0400);
+        return store.create(item);
+    }();
+    check(create == SessionResult::ok, "Umask 0400 allows creation in existing private storage");
+    check_reopen(directory, item);
+    const auto rename = [&] {
+        const ScopedUmask scoped(0400);
+        return store.rename(item, "Renamed record");
+    }();
+    check(rename == SessionResult::ok, "Umask 0400 allows rename of a readable record");
+    check_reopen(directory, {item.id, "Renamed record", {}});
+    check((properties(directory).st_mode & 0777) == 0700, "Existing directory mode is untouched");
+
+    // Test owner read, write and search being independently masked out on mkdir.
+    for (const mode_t mask : {0400, 0200, 0100}) {
+        const auto first = base / ("restricted-" + std::to_string(mask));
+        const auto result = [&] {
+            const ScopedUmask scoped(mask);
+            return SessionStore(first / "sessions").create(item);
+        }();
+        const auto mode = properties(first).st_mode & 0777;
+        // Restore access only in this disposable fixture to inspect its contents.
+        check(chmod(first.c_str(), 0700) == 0, "Restore access to disposable fixture");
+        check(result == SessionResult::unavailable && mode == (0700 & ~mask) && fs::is_empty(first),
+              "Restrictive umask fails first-time storage creation without publishing a record");
+    }
+}
+
+void storage_faults(const fs::path& directory)
+{
+    const SessionStore store(directory);
+    const LabSession original{id('a'), "Before", {}};
+    check(store.create(original) == SessionResult::ok, "Fault fixture starts with a readable record");
+    const auto path = directory / (original.id + ".zml");
+    const auto ino = properties(path).st_ino;
+    const auto bytes = read(path);
+
+    for (const auto injected : {StorageFault::chmod_error, StorageFault::chmod_ignored}) {
+        const auto result = [&] {
+            const ScopedUmask scoped(0400);
+            storage_fault = injected;
+            return store.rename(original, "Permission failure");
+        }();
+        check(storage_fault == StorageFault::none && result == SessionResult::failed &&
+              properties(path).st_ino == ino && read(path) == bytes &&
+              std::distance(fs::directory_iterator(directory), fs::directory_iterator()) == 1,
+              "Permission setup or verification failure preserves original inode and removes temporary file");
+    }
+
+    App app({}, directory);
+    app.dispatch(Key::six);
+    app.dispatch(Key::down);
+    app.dispatch(Key::enter);
+    app.dispatch(Key::enter);
+    check(app.accept_text(" after"), "Type unsaved rename");
+    storage_fault = StorageFault::file_sync;
+    app.dispatch(Key::enter);
+    check(storage_fault == StorageFault::none && app.wants_text() && !app.sessions().published() &&
+          app.sessions().result() == SessionResult::failed && app.sessions().name() == "Before after" &&
+          properties(path).st_ino == ino && read(path) == bytes, "File fsync failure keeps the draft and original");
+
+    storage_fault = StorageFault::directory_sync;
+    app.dispatch(Key::enter);
+    check(storage_fault == StorageFault::none && app.wants_text() && app.sessions().published() &&
+          app.sessions().result() == SessionResult::uncertain && !app.accept_text(" not applied"),
+          "Directory fsync failure reports already published with uncertain durability");
+    const auto published = properties(path).st_ino;
+    check(published != ino, "The rename was published before directory fsync");
+    check_reopen(directory, {original.id, "Before after", {}});
+    storage_fault = StorageFault::directory_sync;
+    app.dispatch(Key::enter);
+    check(storage_fault == StorageFault::none && app.sessions().result() == SessionResult::uncertain &&
+          properties(path).st_ino == published, "Retry attempts directory fsync without republishing");
+    app.dispatch(Key::enter);
+    check(app.sessions().page() == SessionPage::details && app.sessions().result() == SessionResult::ok &&
+          properties(path).st_ino == published, "Retry only syncs and does not replace the record again");
+    check_reopen(directory, {original.id, "Before after", {}});
+
+    app.dispatch(Key::down);
+    app.dispatch(Key::down);
+    app.dispatch(Key::enter);
+    app.dispatch(Key::down);
+    storage_fault = StorageFault::directory_sync;
+    app.dispatch(Key::enter);
+    check(storage_fault == StorageFault::none && app.sessions().published() &&
+          app.sessions().result() == SessionResult::uncertain && fs::is_empty(directory),
+          "Delete reports uncertain durability after unlink");
+    app.dispatch(Key::enter);
+    check(app.sessions().page() == SessionPage::list && app.sessions().result() == SessionResult::ok &&
+          fs::is_empty(directory), "Delete retry syncs without a second unlink");
+}
 
 void format_and_identity()
 {
@@ -270,6 +441,8 @@ int main()
     const TempDirectory temp;
     format_and_identity();
     storage(temp.path);
+    storage_umask(temp.path);
+    storage_faults(temp.path / "faults");
     inventory_limit(temp.path);
     xdg(temp.path);
     workflows(temp.path / "ui");

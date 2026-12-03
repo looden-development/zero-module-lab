@@ -86,8 +86,15 @@ is unavailable. [XDG Base Directory Specification](https://specifications.freede
 
 The application reads on entry and after confirmed changes. It creates storage
 only for a confirmed create or duplicate. It requires a private,
-effective-user-owned session directory. New directories and records request
-modes 0700 and 0600. It walks directory components without symlinks, rejects
+effective-user-owned session directory. Each newly created directory must
+have permission bits 0700. If a restrictive umask prevents opening it or
+removes owner permissions, the first save fails with a storage-unavailable
+error before publishing a record. This may leave an empty directory for the
+owner to inspect. ZML does not change directory permissions or the process
+umask. In existing usable storage, a restrictive umask does not remove owner
+access from a new record. ZML sets and verifies mode 0600 on the temporary
+file descriptor before publication, without changing permissions of existing
+records. It walks directory components without symlinks, rejects
 traversal components and only reads private, single-link regular records. A
 Linux `O_PATH` descriptor pins each candidate for inspection before the
 verified inode is reopened through `/proc/self/fd` for reading. A missing
@@ -107,6 +114,15 @@ the directory after unlinking. An abrupt stop before publication can leave
 an ignored temporary file. Durability depends on the local filesystem and
 storage honoring these operations. There are no periodic writes, autosaves,
 migrations or background services.
+
+The ZML-06A.1 correction closes MED-01. Regression tests cover umasks 0022,
+0077 and owner-bit masks,
+including reopen as an ordinary user. Test-only linker wrappers exercise
+permission setup and verification failure, temporary file sync failure,
+directory sync failure after publication or deletion, and sync-only retry.
+They verify the reported state and on-disk effects, not crash or power-loss
+behavior on physical storage. Explicit loads and saves are synchronous.
+Slow filesystem operations, including `fsync`, can temporarily delay the UI.
 
 ## Safety and owner acceptance
 

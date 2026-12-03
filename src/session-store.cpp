@@ -16,6 +16,8 @@ namespace zml {
 namespace {
 
 constexpr int directory_flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+constexpr mode_t directory_mode = 0700;
+constexpr mode_t record_mode = 0600;
 constexpr std::size_t directory_scan_limit = 256;
 constexpr std::string_view suffix = ".zml";
 
@@ -54,18 +56,24 @@ Descriptor directory(const std::filesystem::path& path, bool make, bool& missing
     if (!parent) return parent;
     for (const auto& part : relative) {
         if (part.empty()) continue;
+        bool created = false;
         Descriptor next(openat(parent.get(), part.c_str(), directory_flags));
         if (!next && errno == ENOENT && make) {
-            if (mkdirat(parent.get(), part.c_str(), 0700) == 0) {
-                if (fsync(parent.get()) != 0) return Descriptor(-1);
-            } else if (errno != EEXIST) {
-                return Descriptor(-1);
-            }
+            created = mkdirat(parent.get(), part.c_str(), directory_mode) == 0;
+            if (!created && errno != EEXIST) return Descriptor(-1);
             next = Descriptor(openat(parent.get(), part.c_str(), directory_flags));
         }
         if (!next) {
             missing = errno == ENOENT;
             return next;
+        }
+        if (created) {
+            // Fail closed if umask stripped owner access. Never chmod a path-based directory.
+            struct stat info{};
+            if (fstat(next.get(), &info) != 0 || info.st_uid != geteuid() ||
+                (info.st_mode & 0777) != directory_mode || fsync(parent.get()) != 0) {
+                return Descriptor(-1);
+            }
         }
         parent = std::move(next);
     }
@@ -181,9 +189,14 @@ SessionResult publish(int root, const std::string& name, std::string_view bytes,
     const auto id = new_session_id();
     if (id.empty()) return SessionResult::failed;
     const auto temporary = "." + id + ".tmp";
-    Descriptor fd(openat(root, temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
+    Descriptor fd(openat(root, temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+                         record_mode));
     if (!fd) return SessionResult::failed;
-    const bool ready = write_all(fd.get(), bytes) && fsync(fd.get()) == 0;
+    struct stat info{};
+    const bool ready = fchmod(fd.get(), record_mode) == 0 && fstat(fd.get(), &info) == 0 &&
+                       S_ISREG(info.st_mode) && info.st_uid == geteuid() && info.st_nlink == 1 &&
+                       (info.st_mode & 07777) == record_mode &&
+                       write_all(fd.get(), bytes) && fsync(fd.get()) == 0;
     const bool closed = close(fd.release()) == 0;
     if (!ready || !closed) {
         unlinkat(root, temporary.c_str(), 0);

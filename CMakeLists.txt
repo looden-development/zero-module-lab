@@ -81,6 +81,7 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
 
     add_executable(zml-session-tests tests/lab-sessions.cpp)
     target_link_libraries(zml-session-tests PRIVATE zml-app)
+    target_link_options(zml-session-tests PRIVATE "LINKER:--wrap=fchmod,--wrap=fsync")
     add_test(NAME sessions.persistence COMMAND zml-session-tests)
     set_tests_properties(sessions.persistence PROPERTIES TIMEOUT 15)
 
