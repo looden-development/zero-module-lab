@@ -2,6 +2,7 @@
 
 #include "bus-diagnostics.hpp"
 #include "envii.hpp"
+#include "session-view.hpp"
 
 #include <array>
 #include <cstdint>
@@ -37,6 +38,7 @@ using Icon = std::array<std::uint16_t, 16>;
 enum class ModuleType { catalog_only, envii };
 
 struct Module {
+    std::string_view id;
     std::string_view name;
     std::string_view description;
     Icon icon;
@@ -47,20 +49,45 @@ extern const std::array<Module, 12> modules;
 inline constexpr std::string_view module_status = "Planned";
 inline constexpr std::string_view module_limitation = "Electrical and protocol checks pending.";
 
-enum class Key { none, up, down, left, right, enter, back, one, two, three, four, five };
-enum class Screen { home, catalog, details, envii, diagnostics, settings, about, exit };
+enum class Key { none, up, down, left, right, enter, back, one, two, three, four, five, six, backspace };
+enum class Screen { home, catalog, details, sessions, envii, diagnostics, settings, about, exit };
+struct HomeItem {
+    Screen screen;
+    Key key;
+    std::string_view label;
+    std::string_view shortcut;
+};
+
+inline constexpr std::array home_items{
+    HomeItem{Screen::catalog, Key::one, "Modules", "1"},
+    HomeItem{Screen::sessions, Key::six, "Lab Sessions", "6"},
+    HomeItem{Screen::diagnostics, Key::two, "Bus Diagnostics", "2"},
+    HomeItem{Screen::settings, Key::three, "Settings", "3"},
+    HomeItem{Screen::about, Key::four, "About", "4"},
+    HomeItem{Screen::exit, Key::five, "Exit", "5"},
+};
+
 enum class SaveStatus { none, saved, failed, unchanged };
 
 class App {
 public:
     explicit App(std::filesystem::path config,
                  MockEnvTransport::Scenario mock = MockEnvTransport::Scenario::normal,
-                 BusProvider fixture = fixture_bus_snapshot);
+                 BusProvider fixture = fixture_bus_snapshot,
+                 std::filesystem::path sessions = {});
+    App(std::filesystem::path config, std::filesystem::path sessions);
+    bool wants_text() const
+    {
+        return screen_ == Screen::sessions && sessions_.page() == SessionPage::editor;
+    }
+    bool accept_text(std::string_view input) { return wants_text() && sessions_.text(input); }
+    const SessionView& sessions() const { return sessions_; }
     bool dispatch(Key key, EnvTime now = EnvClock::now());
     bool tick(EnvTime now = EnvClock::now());
     int wait_ms(EnvTime now = EnvClock::now()) const;
     bool repeats(Key key) const
     {
+        if (wants_text()) return key == Key::backspace;
         return key >= Key::up && key <= Key::right &&
                !(screen_ == Screen::diagnostics && key == Key::left);
     }
@@ -103,6 +130,7 @@ private:
     EnvMetric env_metric_ = EnvMetric::temperature;
     BusProvider bus_fixture_;
     BusView diagnostics_;
+    SessionView sessions_;
 };
 
 using Frame = std::array<std::uint32_t, width * height>;

@@ -22,6 +22,9 @@ add_library(zml-app STATIC
     src/envii.cpp
     src/envii-mock.cpp
     src/icons.cpp
+    src/lab-sessions.cpp
+    src/session-store.cpp
+    src/session-view.cpp
     src/preferences.cpp
     src/render.cpp
 )
@@ -75,6 +78,11 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     target_link_libraries(zml-bus-tests PRIVATE zml-app)
     add_test(NAME bus.metadata COMMAND zml-bus-tests)
     set_tests_properties(bus.metadata PROPERTIES TIMEOUT 15)
+
+    add_executable(zml-session-tests tests/lab-sessions.cpp)
+    target_link_libraries(zml-session-tests PRIVATE zml-app)
+    add_test(NAME sessions.persistence COMMAND zml-session-tests)
+    set_tests_properties(sessions.persistence PROPERTIES TIMEOUT 15)
 
     add_executable(zml-ui-tests tests/ui.cpp)
     target_link_libraries(zml-ui-tests PRIVATE zml-app)

@@ -30,9 +30,14 @@ is blocked. The other 11 modules remain **Planned**.
 ZML-05 passed owner acceptance on desktop (29/29) and Cardputer Zero (28/28).
 Bus Diagnostics is **Hardware Verified** for the tested Cardputer Zero
 configuration and observed metadata-only behavior. Active peripheral access
-remains blocked. PR #4 is pending owner merge.
+remains blocked. ZML-05 was integrated through PR #4 and post-merge CI passed.
 [Bus Diagnostics acceptance and runtime baseline](docs/BUILD.md#zml-05-owner-acceptance)
 [Bus Diagnostics metadata and safety](docs/BUS-DIAGNOSTICS.md)
+
+ZML-06A adds **Lab Sessions** for creating, renaming, duplicating and deleting
+saved experiment templates. Sessions do not run experiments or authorize
+hardware access. Owner acceptance is pending.
+[Lab Sessions controls and persistence](docs/LAB-SESSIONS.md)
 
 ## Build and test
 
@@ -49,7 +54,8 @@ ctest --test-dir build/native-debug --output-on-failure
 Use **F/X** to move up or down and **Z/C** to edit settings left or right.
 These keys work without Fn. **WASD** and the arrow keys are alternatives.
 Use **Enter** to open or save and **Esc** to go back. Keys **1–5** open the
-corresponding Home item. Settings provide three skins with Dark and Light modes.
+original Home shortcuts. Key **6** opens Lab Sessions. Settings provide three
+skins with Dark and Light modes.
 [Controls, Release and ARM64 build instructions](docs/BUILD.md)
 
 Open **Modules → Unit ENV-II → Mock demo** and press **Enter** to start

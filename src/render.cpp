@@ -8,7 +8,7 @@
 
 namespace zml {
 
-extern const std::array<Icon, 5> home_icons;
+extern const std::array<Icon, home_items.size()> home_icons;
 
 namespace {
 
@@ -41,8 +41,6 @@ constexpr Theme themes[][2]{
          0x714600, 0x99283f, 0x1d6035, 0, mono, mono_title},
     },
 };
-
-constexpr std::array home_labels{"Modules", "Bus Diagnostics", "Settings", "About", "Exit"};
 
 const Glyph& glyph(const Font& font, char ch)
 {
@@ -177,17 +175,105 @@ private:
 
 void draw_home(Canvas& c, int selected)
 {
-    for (int i = 0; i < static_cast<int>(home_labels.size()); ++i) {
-        const int y = 31 + 23 * i;
+    for (int i = 0; i < static_cast<int>(home_items.size()); ++i) {
+        const int y = 30 + 20 * i;
         const bool active = i == selected;
-        c.box(10, y, 300, 20, active);
-        c.bitmap(20, y + 2, home_icons[i], active ? c.theme.accent : c.theme.muted);
-        c.text(45, y + 2, home_labels[i], c.theme.text, true);
-        if (active) {
-            c.right(297, y + 2, ">", c.theme.accent);
-        }
+        c.box(10, y, 300, 18, active);
+        const auto color = active ? c.theme.accent : c.theme.muted;
+        c.bitmap(20, y + 1, home_icons[i], color);
+        c.text(45, y + 1, home_items[i].label, c.theme.text, true);
+        c.right(297, y + 1, home_items[i].shortcut, color);
+        if (active) c.right(278, y + 1, ">", color);
     }
-    c.footer("F/X  Move     Enter  Open     1-5  Jump");
+    c.footer("F/X  Move     Enter  Open     1-6  Jump");
+}
+
+void session_row(Canvas& c, int y, std::string_view text, bool active)
+{
+    c.box(10, y, 300, 17, active);
+    c.fit(19, y + 1, 268, text, c.theme.text);
+    if (active) c.right(299, y + 1, ">", c.theme.accent);
+}
+
+void draw_sessions(Canvas& c, const SessionView& view)
+{
+    const auto* record = view.selected();
+    switch (view.page()) {
+    case SessionPage::list: {
+        const auto& inventory = view.inventory();
+        c.text(11, 28, "Lab Sessions", c.theme.text, true);
+        const int size = static_cast<int>(inventory.records.size());
+        for (int i = view.first(); i <= size && i < view.first() + 5; ++i) {
+            session_row(c, 47 + 17 * (i - view.first()),
+                        i == 0 ? "+ New session" : std::string_view(inventory.records[i - 1].name),
+                        i == view.row());
+        }
+        if (inventory.unavailable) {
+            c.text(15, size ? 133 : 72, "Could not load session storage.", c.theme.error);
+        } else if (inventory.limited || inventory.skipped) {
+            c.text(15, size ? 133 : 72, "Partial list. Some records hidden.", c.theme.warning);
+        } else if (!size) {
+            c.text(15, 72, "No saved sessions.", c.theme.muted);
+        }
+        c.footer("F/X  Select    Enter  Open    Esc  Home");
+        break;
+    }
+    case SessionPage::details: {
+        c.text(11, 28, "Session details", c.theme.text, true);
+        c.fit(12, 46, 294, record->name, c.theme.accent, true);
+        if (record->instances.empty()) {
+            c.text(12, 65, "Empty template. No modules configured.", c.theme.muted);
+        } else {
+            const auto count = "Saved instances: " + std::to_string(record->instances.size());
+            c.text(12, 65, count, c.theme.muted);
+        }
+        c.text(12, 80, "Session execution is unavailable.", c.theme.muted);
+        session_row(c, 96, "Rename", view.action() == 0);
+        session_row(c, 114, "Duplicate", view.action() == 1);
+        session_row(c, 132, "Delete", view.action() == 2);
+        c.footer("F/X  Select    Enter  Open    Esc  Back");
+        break;
+    }
+    case SessionPage::editor: {
+        const auto title = view.edit() == SessionEdit::create ? "New session" :
+                           view.edit() == SessionEdit::rename ? "Rename session" : "Duplicate session";
+        c.text(11, 28, title, c.theme.text, true);
+        c.text(12, 47, "Session name", c.theme.muted);
+        const std::string_view name = view.name();
+        c.right(308, 47, std::to_string(name.size()) + "/32", c.theme.muted);
+        c.box(10, 64, 300, 40, true);
+        int extent = 0;
+        std::size_t split = 0;
+        while (split < name.size() && extent + glyph(c.theme.body, name[split]).advance <= 277) {
+            extent += glyph(c.theme.body, name[split++]).advance;
+        }
+        const auto first = name.substr(0, split);
+        const auto rest = name.substr(split);
+        c.text(19, 66, first, c.theme.text);
+        c.text(19, 84, rest, c.theme.text);
+        if (!view.published()) {
+            const int x = 19 + (rest.empty() ? extent : text_width(c.theme.body, rest));
+            c.fill(x + 1, rest.empty() ? 70 : 88, 1, 9, c.theme.accent);
+        }
+        c.text(12, 109, "Letters, digits, space, - and _", c.theme.muted);
+        c.fit(12, 130, 296, view.notice().empty() ? "No leading or trailing spaces." : view.notice(),
+              view.notice().empty() ? c.theme.muted : c.theme.error);
+        c.footer(view.published() ? "Enter  Retry sync     Esc  Reload" :
+                 view.edit() == SessionEdit::duplicate ? "Enter  Duplicate     Esc  Cancel" :
+                 "Enter  Save     Esc  Cancel");
+        break;
+    }
+    case SessionPage::delete_confirm:
+        c.text(11, 28, "Delete session?", c.theme.text, true);
+        c.fit(12, 49, 296, record->name, c.theme.warning);
+        c.text(12, 68, "This removes the saved template.", c.theme.muted);
+        session_row(c, 89, "Cancel", view.action() == 0);
+        session_row(c, 109, "Delete saved session", view.action() == 1);
+        c.fit(12, 130, 296, view.notice(), c.theme.error);
+        c.footer(view.published() ? "Enter  Retry sync     Esc  Reload" :
+                 "F/X  Select    Enter  Confirm    Esc  Back");
+        break;
+    }
 }
 
 void draw_catalog(Canvas& c, const App& app)
@@ -687,6 +773,7 @@ void render(const App& app, Frame& frame)
     case Screen::details: draw_details(c, modules[app.module_index()], app.env_route_choice()); break;
     case Screen::envii: draw_envii(c, app); break;
     case Screen::diagnostics: draw_diagnostics(c, app.diagnostics()); break;
+    case Screen::sessions: draw_sessions(c, app.sessions()); break;
     case Screen::settings: draw_settings(c, app); break;
     case Screen::about: draw_about(c); break;
     case Screen::exit: break;

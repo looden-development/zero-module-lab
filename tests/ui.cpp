@@ -33,7 +33,8 @@ void evdev_keymap()
         {KEY_C, Key::right}, {KEY_D, Key::right}, {KEY_RIGHT, Key::right},
         {KEY_ENTER, Key::enter}, {KEY_KPENTER, Key::enter}, {KEY_ESC, Key::back},
         {KEY_1, Key::one}, {KEY_2, Key::two}, {KEY_3, Key::three},
-        {KEY_4, Key::four}, {KEY_5, Key::five}, {KEY_SPACE, Key::none},
+        {KEY_4, Key::four}, {KEY_5, Key::five}, {KEY_6, Key::six}, {KEY_BACKSPACE, Key::backspace},
+        {KEY_SPACE, Key::none},
     };
     for (const auto& entry : cases) {
         check(map_evdev_key(entry.code) == entry.key, "Unexpected evdev key mapping");
@@ -62,7 +63,12 @@ void home_and_catalog(const fs::path& config)
     check(app.screen() == Screen::home && app.home_index() == 0, "Home starts at Modules");
     check(!app.dispatch(Key::up), "Home top stays bounded");
     check(app.dispatch(Key::down) && app.home_index() == 1, "Home moves down");
-    check(app.dispatch(Key::enter) && app.screen() == Screen::diagnostics, "Enter opens diagnostics");
+    check(app.dispatch(Key::enter) && app.screen() == Screen::sessions, "Lab Sessions follows Modules");
+    check(app.dispatch(Key::back) && app.screen() == Screen::home, "Sessions return Home");
+    check(app.dispatch(Key::six) && app.screen() == Screen::sessions, "Home shortcut 6 opens Sessions");
+    app.dispatch(Key::back);
+    check(app.dispatch(Key::down) && app.dispatch(Key::enter) && app.screen() == Screen::diagnostics,
+          "Enter opens diagnostics after Sessions");
     check(app.dispatch(Key::enter) && app.diagnostics().page() == BusPage::adapters &&
           !app.diagnostics().snapshot() && !app.dispatch(Key::enter), "Diagnostics starts without a snapshot");
     check(app.dispatch(Key::back) && app.diagnostics().page() == BusPage::overview, "Inventory returns to overview");
@@ -393,6 +399,58 @@ void empty_bus_appearance(const fs::path& config, const fs::path& screenshots, c
     }
 }
 
+void session_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    TempDirectory temp;
+    App app(config, temp.path / "sessions");
+    Frame frame;
+    auto capture = [&](const char* name) {
+        render(app, frame);
+        if (!screenshots.empty()) image(screenshots / (prefix + "-sessions-" + name + ".ppm"), frame);
+    };
+
+    app.dispatch(Key::six);
+    capture("empty");
+    app.dispatch(Key::enter);
+    app.accept_text(std::string(32, 'W'));
+    capture("editor");
+    app.dispatch(Key::enter);
+    check(app.sessions().page() == SessionPage::details, "Confirmed draft opens Details");
+    capture("details");
+    app.dispatch(Key::down);
+    app.dispatch(Key::enter);
+    capture("duplicate");
+    app.dispatch(Key::back);
+    app.dispatch(Key::down);
+    app.dispatch(Key::down);
+    app.dispatch(Key::enter);
+    check(app.sessions().page() == SessionPage::delete_confirm, "Delete preview uses shared appearance");
+    capture("delete");
+    app.dispatch(Key::back);
+    app.dispatch(Key::back);
+    const auto storage = temp.path / "sessions";
+    const SessionStore store(storage);
+    for (const auto* name : {"Bench A", "Bench C", "Bench D", "Bench E", "Bench F"}) {
+        check(store.create({new_session_id(), name, {}}) == SessionResult::ok, "Populate session list");
+    }
+    app.dispatch(Key::back);
+    app.dispatch(Key::six);
+    for (int i = 0; i < 6; ++i) app.dispatch(Key::down);
+    check(app.sessions().first() == 2, "Scroll enough to expose the selected long name");
+    capture("list");
+    App blocked(config, config / "unavailable");
+    blocked.dispatch(Key::six);
+    render(blocked, frame);
+    if (!screenshots.empty()) image(screenshots / (prefix + "-sessions-load-error.ppm"), frame);
+    blocked.dispatch(Key::enter);
+    blocked.accept_text("Keep this draft");
+    blocked.dispatch(Key::enter);
+    check(blocked.wants_text() && blocked.sessions().result() == SessionResult::unavailable &&
+          blocked.sessions().name() == "Keep this draft", "Failed save retains edits");
+    render(blocked, frame);
+    if (!screenshots.empty()) image(screenshots / (prefix + "-sessions-save-error.ppm"), frame);
+}
+
 void appearances(const fs::path& config, const fs::path& screenshots)
 {
     Frame frame;
@@ -455,6 +513,7 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             envii_appearance(config, screenshots, prefix);
             bus_appearance(config, screenshots, prefix);
             empty_bus_appearance(config, screenshots, prefix);
+            session_appearance(config, screenshots, prefix);
         }
     }
 }

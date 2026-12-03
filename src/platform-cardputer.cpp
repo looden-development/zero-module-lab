@@ -256,6 +256,8 @@ int run_platform(App& app)
         return 1;
     }
     Frame frame;
+    EvdevTextKeys text_keys;
+    bool sync_lost = false;
     bool changed = true;
     app.use_device_metadata();
     pollfd descriptors[]{{keyboard.fd, POLLIN, 0}, {stop.fd, POLLIN, 0}, {-1, POLLIN, 0}};
@@ -316,9 +318,19 @@ int run_platform(App& app)
         }
         for (std::size_t i = 0; i < static_cast<std::size_t>(bytes) / sizeof(input_event); ++i) {
             const auto& event = events[i];
-            if (event.type == EV_KEY) {
+            if (event.type == EV_SYN && event.code == SYN_DROPPED) {
+                text_keys = {};
+                sync_lost = true;
+            } else if (event.type == EV_SYN && event.code == SYN_REPORT) {
+                sync_lost = false;
+            } else if (!sync_lost && event.type == EV_KEY) {
+                const auto character = text_keys.update(event.code, event.value);
                 const Key key = map_evdev_key(event.code);
-                if (event.value == 1 || (event.value == 2 && app.repeats(key))) {
+                if (app.wants_text() && character) {
+                    changed = app.accept_text({&character, 1}) || changed;
+                } else if ((!app.wants_text() || key == Key::enter || key == Key::back ||
+                            key == Key::backspace) &&
+                           (event.value == 1 || (event.value == 2 && app.repeats(key)))) {
                     changed = app.dispatch(key) || changed;
                 }
             }

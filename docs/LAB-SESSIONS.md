@@ -1,0 +1,130 @@
+# Lab Sessions
+
+ZML-06A manages named, reusable session templates. Open **Lab Sessions** on
+Home with **6**, or select it just below Modules. Use **F/X** to move,
+**Enter** to open and **Esc** to go back. Home shortcuts 1–5 are unchanged.
+The graphical workflows share all six ZML appearance combinations.
+Owner physical acceptance is pending.
+
+## Create and edit
+
+Select **New session**, enter a name and confirm with Enter. This version
+creates empty templates. Empty details indicate that no modules are configured
+and session execution is unavailable. An existing record with instances shows a
+count. The foundation has no instance or topology editor.
+
+- **Rename** updates the name without changing the saved identity. Confirming
+  an unchanged name does not rewrite it.
+- **Duplicate** opens a confirmable name editor with a suggested name ending in
+  ` copy`. A successful copy gets a new session ID and new instance IDs.
+  References to a parent within the source session are remapped to the copy.
+- **Delete** defaults to **Cancel**. Use **X** to select **Delete saved
+  session**, then Enter to remove only that record.
+- **Esc** discards unpublished changes. Drafts are held in memory. An invalid
+  name, a conflicting saved name or a failed write leaves the draft visible.
+  After correcting the input or storage problem, press Enter to retry.
+
+Names are 1–32 ASCII characters. Use letters, digits, interior spaces, hyphen
+and underscore. Leading and trailing spaces are refused. Names of readable
+records are compared exactly and case-sensitively. IDs, not names, determine
+filenames. If an unreadable record hides a name, it is still protected from
+overwrite by its filename. Home shortcuts and letter navigation are disabled
+while editing. Backspace removes the last character. Enter confirms, Esc cancels.
+
+SDL uses layout-aware text input and accepts only the supported characters.
+On the built-in Cardputer Zero keyboard, the editor uses base evdev letters and
+digits, Shift for uppercase, **Sym+U** for hyphen and **Shift+Space** for
+underscore. It treats those evdev codes directly, without changing the system
+layout. Fn-layer arrow events do not enter text. The built-in mapping is
+based on the vendor v5 overlay and covered by software tests. Confirm the
+physical modifier combinations during owner acceptance.
+[SDL text input](https://wiki.libsdl.org/SDL2/SDL_TextInputEvent)
+[Vendor Cardputer Zero v5 keymap](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/CardputerZero/cardputerzero-v5-overlay.dts)
+
+## Version 1 record
+
+The file is `<session-id>.zml`. Session and instance IDs are randomly
+generated 128-bit identifiers serialized as 32 lowercase hexadecimal
+characters. Module type IDs, such as `m5stack.env-ii` and
+`m5stack.pahub-2-1`, are explicit stable strings independent of catalog
+order, display name and driver status. Multiple instances may reference the
+same type. An instance has its own ID, a required/optional flag, a planned
+route and a versioned opaque configuration. There are no driver-specific
+parameters defined or applied in this phase.
+
+The LF-delimited file contains the exact header `ZML-SESSION 1`, session ID,
+name and decimal instance count on separate lines, then one space-delimited
+line per instance and a final `END` line:
+
+```text
+<instance-id> <module-type-id> <required|optional> <route> <parent-id|-> <channel|-> <config-version> <hex-data|->
+```
+
+The planned route is `unspecified`, `grove`, `ext` or `parent`. Only a
+parent route can contain a channel (0–255). Its parent must be an instance in the
+same record. Self-references and cycles are invalid. A module type token
+starts with a lowercase ASCII letter or digit and uses only lowercase ASCII
+letters, digits, hyphens and dots, up to 40 characters. A config version is
+a positive 32-bit integer. Payload bytes are lowercase hex or `-` when
+empty. Recognizable records preserve opaque module types and configuration
+versions for future editors. An unsupported **file** version is not migrated.
+
+The limits are 32 session files (including unreadable files with valid record
+filenames), 16 instances per record, 256 payload bytes per instance, 16 KiB
+per record and at most 256 directory entries examined per load or save.
+Incomplete lists are marked as partial. Invalid, oversized, unreadable and
+unsupported records are left in place and are not listed as usable. A limited
+inventory cannot authorize a create or rename.
+
+## Location and failure behavior
+
+Session data is separate from unchanged appearance preferences. It lives under
+`$XDG_DATA_HOME/zero-module-lab/sessions/` or
+`$HOME/.local/share/zero-module-lab/sessions/`. Empty or relative
+`XDG_DATA_HOME` falls back to an absolute HOME. With no valid base, storage
+is unavailable. [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/)
+
+The application reads on entry and after confirmed changes. It creates storage
+only for a confirmed create or duplicate. It requires a private,
+effective-user-owned session directory. New directories and records request
+modes 0700 and 0600. It walks directory components without symlinks, rejects
+traversal components and only reads private, single-link regular records. A
+Linux `O_PATH` descriptor pins each candidate for inspection before the
+verified inode is reopened through `/proc/self/fd` for reading. A missing
+procfs or unsupported filesystem is an error, with no unsafe fallback.
+Advisory directory locks coordinate ZML processes. Rename/delete recheck the
+selected record before changing it, and create uses atomic no-replace
+publication. Do not edit the same files concurrently with tools that ignore
+these locks.
+
+A confirmed save writes and syncs a private temporary file in the same
+directory before atomic publication, then syncs the directory. An error
+before publication leaves the previous record intact. A failed directory
+sync **after** publication reports an applied change with unconfirmed
+durability, rather than a successful save or a rollback. Enter retries only
+the sync, and Esc reloads the visible state. Confirmed deletion also syncs
+the directory after unlinking. An abrupt stop before publication can leave
+an ignored temporary file. Durability depends on the local filesystem and
+storage honoring these operations. There are no periodic writes, autosaves,
+migrations or background services.
+
+## Safety and owner acceptance
+
+Saved plans are configuration only. No presence, connection health,
+measurements, handles or hardware authorization is persisted. The session
+screens never start a driver, enable outputs or run an experiment. Active
+peripheral access stays blocked. Bus Diagnostics remains metadata only and
+ENV-II remains Experimental (mock only).
+[Hardware safety requirements](HARDWARE_SAFETY.md)
+
+For desktop and Cardputer Zero owner acceptance, use a throwaway absolute
+`XDG_DATA_HOME` and keep appearance preferences isolated independently.
+With no external modules connected on Cardputer Zero, use the existing
+[APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff).
+Verify visible Home order and shortcuts 1–6, all six appearances, empty and
+long names, text-mode isolation, Backspace, Esc and the platform's modifier
+behavior. Create, reopen after restarting, rename, duplicate and cancel then
+confirm deletion. Confirm a duplicate leaves the original intact and a
+deliberately unavailable session path retains unsaved edits. Verify ENV-II is
+still mock-only, diagnostics is unchanged and clean exit restores APPLaunch.
+These are proposed checks, not physical results.
