@@ -30,10 +30,8 @@ App::App(std::filesystem::path config, std::filesystem::path sessions)
 
 bool App::handle_home(Key key)
 {
-    const auto found = std::find_if(home_items.begin(), home_items.end(),
-                                    [key](const auto& item) { return item.key == key; });
-    if (found != home_items.end()) {
-        home_ = static_cast<int>(found - home_items.begin());
+    if (key >= Key::one && key <= Key::six) {
+        home_ = static_cast<int>(key) - static_cast<int>(Key::one);
     } else if (key != Key::enter) {
         const int next = std::clamp(home_ + step(key, Key::up, Key::down), 0,
                                     static_cast<int>(home_items.size()) - 1);

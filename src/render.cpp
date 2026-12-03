@@ -182,7 +182,7 @@ void draw_home(Canvas& c, int selected)
         const auto color = active ? c.theme.accent : c.theme.muted;
         c.bitmap(20, y + 1, home_icons[i], color);
         c.text(45, y + 1, home_items[i].label, c.theme.text, true);
-        c.right(297, y + 1, home_items[i].shortcut, color);
+        c.right(297, y + 1, home_shortcuts.substr(i, 1), color);
         if (active) c.right(278, y + 1, ">", color);
     }
     c.footer("F/X  Move     Enter  Open     1-6  Jump");

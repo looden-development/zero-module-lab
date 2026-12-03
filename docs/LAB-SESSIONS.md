@@ -1,8 +1,9 @@
 # Lab Sessions
 
 ZML-06A manages named, reusable session templates. Open **Lab Sessions** on
-Home with **6**, or select it just below Modules. Use **F/X** to move,
-**Enter** to open and **Esc** to go back. Home shortcuts 1–5 are unchanged.
+Home with **2**, or select it just below Modules. Use **F/X** to move,
+**Enter** to open and **Esc** to go back. Home shortcuts 1–6 follow the
+visual order: Modules, Lab Sessions, Bus Diagnostics, Settings, About, Exit.
 The graphical workflows share all six ZML appearance combinations.
 Owner physical acceptance is pending.
 
@@ -137,9 +138,16 @@ For desktop and Cardputer Zero owner acceptance, use a throwaway absolute
 `XDG_DATA_HOME` and keep appearance preferences isolated independently.
 With no external modules connected on Cardputer Zero, use the existing
 [APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff).
-Verify visible Home order and shortcuts 1–6, all six appearances, empty and
-long names, text-mode isolation, Backspace, Esc and the platform's modifier
-behavior. Create, reopen after restarting, rename, duplicate and cancel then
+For the ZML-06A.2 targeted check, verify the label and destination of each
+Home shortcut in visual order. Traverse the menu with F/X and Enter, confirm
+that shortcut 6 exits only from Home, and type `123456` into a session
+name without leaving the editor. The owner passed 37/37 desktop checks on
+the prior ZML-06A.1 candidate, not on this revised mapping.
+[Desktop acceptance record](BUILD.md#zml-06av-desktop-acceptance)
+
+For broader acceptance, verify all six appearances, empty and long names,
+text-mode isolation, Backspace, Esc and the platform's modifier behavior.
+Create, reopen after restarting, rename, duplicate and cancel then
 confirm deletion. Confirm a duplicate leaves the original intact and a
 deliberately unavailable session path retains unsaved edits. Verify ENV-II is
 still mock-only, diagnostics is unchanged and clean exit restores APPLaunch.

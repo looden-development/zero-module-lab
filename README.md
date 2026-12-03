@@ -36,7 +36,8 @@ remains blocked. ZML-05 was integrated through PR #4 and post-merge CI passed.
 
 ZML-06A adds **Lab Sessions** for creating, renaming, duplicating and deleting
 saved experiment templates. Sessions do not run experiments or authorize
-hardware access. Owner acceptance is pending.
+hardware access. The owner reported **37/37** on the ZML-06A.1 desktop candidate.
+The revised Home shortcuts in ZML-06A.2 await targeted owner QA.
 [Lab Sessions controls and persistence](docs/LAB-SESSIONS.md)
 
 ## Build and test
@@ -53,9 +54,10 @@ ctest --test-dir build/native-debug --output-on-failure
 
 Use **F/X** to move up or down and **Z/C** to edit settings left or right.
 These keys work without Fn. **WASD** and the arrow keys are alternatives.
-Use **Enter** to open or save and **Esc** to go back. Keys **1–5** open the
-original Home shortcuts. Key **6** opens Lab Sessions. Settings provide three
-skins with Dark and Light modes.
+Use **Enter** to open or save and **Esc** to go back. On Home, keys **1–6** open
+Modules, Lab Sessions, Bus Diagnostics, Settings, About and Exit in visual
+order. In a session name, digits type normally. Settings provide three skins
+with Dark and Light modes.
 [Controls, Release and ARM64 build instructions](docs/BUILD.md)
 
 Open **Modules → Unit ENV-II → Mock demo** and press **Enter** to start

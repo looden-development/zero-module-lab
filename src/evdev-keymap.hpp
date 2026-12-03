@@ -59,4 +59,15 @@ private:
     bool alt_ = false;
 };
 
+inline bool handle_evdev_key(App& app, EvdevTextKeys& text_keys, unsigned code, int value)
+{
+    const auto character = text_keys.update(code, value);
+    const auto key = map_evdev_key(code);
+    if (app.wants_text()) {
+        if (character) return app.accept_text({&character, 1});
+        if (key != Key::enter && key != Key::back && key != Key::backspace) return false;
+    }
+    return (value == 1 || (value == 2 && app.repeats(key))) && app.dispatch(key);
+}
+
 } // namespace zml

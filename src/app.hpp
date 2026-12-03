@@ -53,19 +53,19 @@ enum class Key { none, up, down, left, right, enter, back, one, two, three, four
 enum class Screen { home, catalog, details, sessions, envii, diagnostics, settings, about, exit };
 struct HomeItem {
     Screen screen;
-    Key key;
     std::string_view label;
-    std::string_view shortcut;
 };
 
 inline constexpr std::array home_items{
-    HomeItem{Screen::catalog, Key::one, "Modules", "1"},
-    HomeItem{Screen::sessions, Key::six, "Lab Sessions", "6"},
-    HomeItem{Screen::diagnostics, Key::two, "Bus Diagnostics", "2"},
-    HomeItem{Screen::settings, Key::three, "Settings", "3"},
-    HomeItem{Screen::about, Key::four, "About", "4"},
-    HomeItem{Screen::exit, Key::five, "Exit", "5"},
+    HomeItem{Screen::catalog, "Modules"},
+    HomeItem{Screen::sessions, "Lab Sessions"},
+    HomeItem{Screen::diagnostics, "Bus Diagnostics"},
+    HomeItem{Screen::settings, "Settings"},
+    HomeItem{Screen::about, "About"},
+    HomeItem{Screen::exit, "Exit"},
 };
+inline constexpr std::string_view home_shortcuts = "123456";
+static_assert(home_shortcuts.size() == home_items.size());
 
 enum class SaveStatus { none, saved, failed, unchanged };
 

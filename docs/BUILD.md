@@ -48,8 +48,7 @@ storage errors. See the [ENV-II implementation record](ENV-II.md) and
 | Z/C (alternatives A/D or Left/Right) | Change the focused setting left/right |
 | Enter | Open the selection or save the appearance preview |
 | Esc | Back. In Settings, discard changes made since the last save |
-| 1–5 | Modules, Bus Diagnostics, Settings, About and Exit respectively |
-| 6 | Open Lab Sessions, shown directly below Modules |
+| 1–6 | Open Modules, Lab Sessions, Bus Diagnostics, Settings, About or Exit in visual Home order |
 
 The primary letter bindings match Zero Performance Manager (ZPM) and work
 without Fn in SDL2 and evdev.
@@ -303,6 +302,15 @@ consumption. The cause of the first paused CPU result is unverified. RSS did
 not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
+
+## ZML-06AV desktop acceptance
+
+The project owner reported desktop HUMAN QA **PASS (37/37)** for
+ZML-06A.1 commit `26f0a1d9f59fb0290c446fc75bb7484ccc57d1e5` (PR #5).
+This result applies to that build. The owner requested sequential Home
+shortcuts afterward. The revised ZML-06A.2 mappings await targeted owner
+QA and no Cardputer Zero acceptance is claimed here.
+[Lab Sessions owner checks](LAB-SESSIONS.md#safety-and-owner-acceptance)
 
 ## ZML-05 owner acceptance
 

@@ -338,14 +338,14 @@ BusSnapshot counted_fixture()
 void navigation()
 {
     App app({}, MockEnvTransport::Scenario::normal, counted_fixture);
-    check(app.dispatch(Key::two) && app.diagnostics().mock() && calls == 0, "Opening is inert and MOCK");
+    check(app.dispatch(Key::three) && app.diagnostics().mock() && calls == 0, "Opening is inert and MOCK");
     check(!app.repeats(Key::left) && app.repeats(Key::down), "Refresh has no key repeat");
     check(app.dispatch(Key::left) && calls == 1, "Manual refresh calls provider once");
     check(!app.tick() && app.wait_ms() == -1 && calls == 1, "No diagnostic poll or periodic read");
 
     App device({});
     device.use_device_metadata();
-    check(device.dispatch(Key::two) && !device.diagnostics().mock(), "Device display is metadata-only");
+    check(device.dispatch(Key::three) && !device.diagnostics().mock(), "Device display is metadata-only");
     check(device.dispatch(Key::left) && device.take_bus_request() &&
           !device.take_bus_request() && !device.dispatch(Key::left), "One in-flight device request");
     check(device.dispatch(Key::enter) && device.dispatch(Key::back) && device.dispatch(Key::back),

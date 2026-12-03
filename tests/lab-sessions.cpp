@@ -185,7 +185,7 @@ void storage_faults(const fs::path& directory)
     }
 
     App app({}, directory);
-    app.dispatch(Key::six);
+    app.dispatch(Key::two);
     app.dispatch(Key::down);
     app.dispatch(Key::enter);
     app.dispatch(Key::enter);
@@ -360,9 +360,9 @@ void workflows(const fs::path& directory)
 {
     App app({}, directory);
     check(!app.accept_text("ignored"), "Text outside an editor is ignored");
-    app.dispatch(Key::six);
+    app.dispatch(Key::two);
     app.dispatch(Key::enter);
-    check(app.wants_text() && !app.dispatch(Key::five) && !app.dispatch(Key::down) &&
+    check(app.wants_text() && !app.dispatch(Key::six) && !app.dispatch(Key::down) &&
           app.accept_text("unsaved"), "Editing isolates navigation");
     app.dispatch(Key::back);
     check(!fs::exists(directory) && app.sessions().page() == SessionPage::list, "Cancel before first save");
@@ -381,7 +381,7 @@ void workflows(const fs::path& directory)
     const auto original = app.sessions().selected()->id;
 
     App restarted({}, directory);
-    restarted.dispatch(Key::six);
+    restarted.dispatch(Key::two);
     restarted.dispatch(Key::down);
     restarted.dispatch(Key::enter);
     check(restarted.sessions().selected()->id == original, "New App loads saved record");
@@ -432,6 +432,18 @@ void evdev_editor()
     check(keys.update(KEY_C, 1) == 0, "Ignore modified letter shortcuts");
     keys.update(KEY_LEFTCTRL, 0);
     check(keys.update(KEY_A, 1) == 'a' && keys.update(KEY_S, 0) == 0, "Release restores normal text");
+
+    App app({});
+    check(handle_evdev_key(app, keys, KEY_2, 1) && handle_evdev_key(app, keys, KEY_ENTER, 1) &&
+          app.wants_text(), "Evdev shortcut 2 opens the session name editor through New session");
+    for (const auto code : {KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6}) {
+        check(handle_evdev_key(app, keys, code, 1) && !handle_evdev_key(app, keys, code, 0) &&
+              app.wants_text(), "Evdev digits type once rather than navigate or exit");
+    }
+    check(app.sessions().name() == "123456", "Evdev preserves all six digits as text");
+    check(handle_evdev_key(app, keys, KEY_ESC, 1) && handle_evdev_key(app, keys, KEY_ESC, 1) &&
+          handle_evdev_key(app, keys, KEY_6, 1) && app.screen() == Screen::exit,
+          "Evdev shortcut 6 exits only after leaving the editor and returning Home");
 }
 
 } // namespace

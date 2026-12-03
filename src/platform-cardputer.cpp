@@ -324,15 +324,7 @@ int run_platform(App& app)
             } else if (event.type == EV_SYN && event.code == SYN_REPORT) {
                 sync_lost = false;
             } else if (!sync_lost && event.type == EV_KEY) {
-                const auto character = text_keys.update(event.code, event.value);
-                const Key key = map_evdev_key(event.code);
-                if (app.wants_text() && character) {
-                    changed = app.accept_text({&character, 1}) || changed;
-                } else if ((!app.wants_text() || key == Key::enter || key == Key::back ||
-                            key == Key::backspace) &&
-                           (event.value == 1 || (event.value == 2 && app.repeats(key)))) {
-                    changed = app.dispatch(key) || changed;
-                }
+                changed = handle_evdev_key(app, text_keys, event.code, event.value) || changed;
             }
         }
         changed = app.tick() || changed;
