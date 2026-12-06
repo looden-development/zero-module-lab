@@ -6,9 +6,10 @@ Use CMake 3.20 or newer, GNU Make, a C++17 compiler and SDL2 development
 files (version 2.0.5 or later). Configure and build each mode in its own
 directory.
 
-The native CI jobs install Ubuntu's `libsdl2-dev` and its dependencies with
-APT on the GitHub-hosted runner. They log the installed version and use
-CMake's standard SDL2 package discovery.
+The native CI jobs install Ubuntu's `libsdl2-dev`, `libxkbcommon-dev` and
+`xkb-data` with APT on the GitHub-hosted runner and log the versions.
+The last two are used by the Cardputer Zero input regression tests. The
+desktop application still takes text directly from SDL2.
 
 ```sh
 cmake -S . -B build/zml-03/debug -DCMAKE_BUILD_TYPE=Debug
@@ -35,8 +36,10 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 ./build/zml-03/debug/zml-ui-tests --screenshots build/zml-03/ppm
 ```
 
-The native-resolution PPMs include ENV-II states for all six appearance
-combinations. See the [ENV-II implementation and safety record](ENV-II.md).
+The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
+appearance combinations, including empty, editor, duplicate, delete and
+storage errors. See the [ENV-II implementation record](ENV-II.md) and
+[Lab Sessions controls and persistence](LAB-SESSIONS.md).
 
 ### Keyboard and appearance
 
@@ -46,7 +49,7 @@ combinations. See the [ENV-II implementation and safety record](ENV-II.md).
 | Z/C (alternatives A/D or Left/Right) | Change the focused setting left/right |
 | Enter | Open the selection or save the appearance preview |
 | Esc | Back. In Settings, discard changes made since the last save |
-| 1–5 | Open a Home item directly. Key 5 exits |
+| 1–6 | Open Modules, Lab Sessions, Bus Diagnostics, Settings, About or Exit in visual Home order |
 
 The primary letter bindings match Zero Performance Manager (ZPM) and work
 without Fn in SDL2 and evdev.
@@ -58,6 +61,11 @@ The **Live Grove** entry shows the hardware blockers and cannot start a test.
 In **Bus Diagnostics**, Z requests a snapshot. F/X chooses a row, Enter opens
 it and Esc goes back. The desktop and headless GUI use a labelled mock. See
 the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
+
+In **Lab Sessions**, Enter opens a template or edits its name. During text
+entry, letters and digits type instead of navigating. Backspace edits and
+Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
+keyboard modifiers, storage and the scope of owner acceptance.
 
 Appearance applies as soon as a setting changes. Enter saves the current
 preview and the screen reports whether it succeeded. If a save fails, the
@@ -72,18 +80,20 @@ file atomically. Confirming the current saved choice skips the write.
 ## Cardputer Zero ARM64 Release
 
 Run on Linux x86-64 with CMake, Make, curl, tar with xz support, sha256sum and
-GNU readelf. The download script verifies the Arm archive against a pinned
-SHA-256 before extraction. It writes under the specified build directory and
-requires no system package installation.
+GNU binutils. The download scripts verify the Arm archive and Debian ARM64
+libxkbcommon packages against pinned SHA-256 sums before extraction. They
+write under the specified build directories without installing system packages.
 
 ```sh
 sh cmake/fetch-arm-toolchain.sh build/toolchains
+sh cmake/fetch-arm-xkbcommon.sh build/arm64-xkb
 export PATH="$PWD/build/toolchains/arm-gnu-toolchain-14.3.rel1-x86_64-aarch64-none-linux-gnu/bin:$PATH"
-cmake -S . -B build/zml-03/arm64 -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake
-cmake --build build/zml-03/arm64 --parallel
-python3 tests/check-arm64-elf.py build/zml-03/arm64/zero-module-lab
-wc -c build/zml-03/arm64/zero-module-lab
+cmake -S . -B build/arm64 -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake \
+  -DZML_ARM64_XKB_ROOT="$PWD/build/arm64-xkb/usr"
+cmake --build build/arm64 --parallel
+python3 tests/check-arm64-elf.py build/arm64/zero-module-lab
+wc -c build/arm64/zero-module-lab
 ```
 
 CMake uses Arm GNU Toolchain **14.3.Rel1** (build arm-14.174, GCC
@@ -91,7 +101,9 @@ CMake uses Arm GNU Toolchain **14.3.Rel1** (build arm-14.174, GCC
 sysroot with **glibc 2.40**. The build targets the Cortex-A53 with
 `-mcpu=cortex-a53` and uses C++17, which also matches the vendor template's
 language level. The ARM64 application links dynamically against the standard
-GNU/Linux runtime. [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
+GNU/Linux runtime and libxkbcommon. The reference Cardputer Zero image
+already includes `libxkbcommon.so.0` and the XKB evdev layout data.
+[Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
 [Arm archive checksum](https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/arm-gnu-toolchain-14.3.rel1-x86_64-aarch64-none-linux-gnu.tar.xz.sha256asc)
 
 To check reproducibility, repeat the ARM64 commands with a fresh build directory
@@ -113,7 +125,7 @@ monospace text. [Font license](DEJAVU_LICENSE.txt)
 On the reference image the vendor udev rules identify the built-in panel as
 `/dev/fb_lcd` and its evdev keyboard as `/dev/input/cardputer-zero-internal`.
 The keyboard also has a documented legacy by-path alias. The v5 device-tree
-keymap exposes F/X/Z/C, W/A/S/D, Enter, Esc and 1–5 as Linux key codes.
+keymap exposes F/X/Z/C, W/A/S/D, Enter, Esc and 1–6 as Linux key codes.
 The Fn arrow layer sends Up/Down/Left/Right from F/X/Z/C respectively.
 [Panel rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/st7789v-1.0/99-cardputer-zero-lcd.rules)
 [Keyboard rule](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/tca8418-1.0/99-cardputer-zero-keyboard.rules)
@@ -296,12 +308,119 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
+## ZML-06A owner acceptance
+
+**ZML-06A — ACCEPTED / READY FOR OWNER MERGE / ACTIVE HARDWARE ACCESS BLOCKED**
+
+Acceptance applies to the candidates below. The final acceptance and QA policy
+update changes documentation only. [PR #5](https://github.com/looden-development/zero-module-lab/pull/5)
+
+### ZML-06AV desktop acceptance
+
+The project owner reported desktop HUMAN QA **PASS (37/37)** for
+ZML-06A.1 commit `26f0a1d9f59fb0290c446fc75bb7484ccc57d1e5`.
+The separate ZML-06AV.2 check of sequential Home shortcuts passed **12/12**
+on ZML-06A.2 commit `ea4feddb96e66f405e150c025b3f6a5838e8a420`.
+Neither desktop result was obtained on the final physical candidate.
+
+### ZML-06AH Cardputer Zero owner acceptance
+
+On 2026-12-06, the project owner reported **PASS (49/49)** on the
+ZML-06A.3 candidate. Lab Sessions Foundation is **Hardware Verified**
+for the tested Cardputer Zero configuration and workflows.
+
+| Field | Accepted artifact |
+| --- | --- |
+| Commit | `af9ec169ad5de0b478a8d5ef9d030a103d9f2063` |
+| Build | Cardputer Zero ARM64 Release |
+| Size | 375,616 bytes |
+| SHA-256 | `25344b844f885d254bd2bff27b16e8fedf0364746669b18f3c72f53030b012a1` |
+
+| Physical acceptance group | Owner result |
+| --- | ---: |
+| Home and navigation | 5/5 PASS |
+| Native text input | 17/17 PASS |
+| Lab Sessions and storage | 15/15 PASS |
+| Appearance, regression and application exit | 12/12 PASS |
+
+Native Shift behavior, native punctuation, text-entry isolation and
+navigation passed. MED-02 is **Closed / Human Verified** within this
+configuration. On private tmpfs, sessions reopened after an application
+restart. Unavailable storage reported an error and retained the unsaved
+draft. Returning from the failure mode left the original isolated session
+library intact.
+
+This is not verification of SD-card persistence, power-loss durability,
+live external module detection, electrical compatibility, session execution
+or active peripheral communication. Physical access restrictions are
+unchanged. [Lab Sessions verification scope](LAB-SESSIONS.md#safety-and-owner-acceptance)
+
+Separately, independent review passed. Implementation validation on
+ZML-06A.3 passed native Debug and Release CTest (9/9 each), ARM64 cross-build
+and ELF checks, and ARM64 QEMU CTest (8/8). The three required CI checks
+passed on both [push](https://github.com/looden-development/zero-module-lab/actions/runs/47655225389)
+and [PR](https://github.com/looden-development/zero-module-lab/actions/runs/47655229343)
+for that code candidate.
+
+### ZML-06AH runtime baseline
+
+These are owner measurements from ZML PID `2951` on the accepted candidate.
+Runtime performance was accepted within the measured scope.
+
+| State | RSS (KiB) | PSS (KiB) |
+| --- | ---: | ---: |
+| Home cold | 4620 | 2376 |
+| Sessions empty | 4684 | 3050 |
+| Sessions 10 | 4692 | 3051 |
+| Sessions churn | 4692 | 3048 |
+| Home after | 4692 | 3058 |
+
+| State | CPU of one logical CPU | Duration | CPU ticks |
+| --- | ---: | ---: | ---: |
+| Home idle | 0.033% | 30.05 s | 1 |
+| Editor idle | 0.333% | 30.04 s | 10 |
+| Sessions idle | 0.033% | 30.01 s | 1 |
+
+Cold Home PSS was 537 KiB higher (about 29.2%) than the
+[ZML-05 cold Home reference](#cardputer-zero-diagnostics-runtime-baseline)
+of 1839 KiB. These snapshots do not isolate the cost of XKB, and
+shared-page accounting can affect PSS. PSS rose by 1 KiB from the empty
+list to ten saved sessions and fell by 3 KiB from ten sessions to the
+post-churn snapshot. Final observed PSS was 3058 KiB (about 2.99 MiB).
+RSS rose by 72 KiB from cold Home to the final Home snapshot. The
+`sessions-01` measurement was not supplied.
+
+No meaningful progressive memory increase was observed during the reported
+session-management workload. The measurements do not establish peak resource
+use, exact allocation costs, exhaustive absence of memory leaks or storage
+latency.
+
+### ZML-06AH local supervisor validation
+
+All nine test groups passed on the development host using substitutes for
+the target environment. These are software results, separate from ZML-06AH
+physical acceptance.
+
+1. Exact candidate verification and rejection of same-size corruption, wrong
+   size and hard links.
+2. Normal handoff, RSS/PSS and CPU monitoring, exit and service restoration.
+3. Relaunch with retained isolated configuration and session records.
+4. Unavailable storage reporting, unchanged normal and out-of-stage canary
+   data, and successful reopen afterward.
+5. Candidate interruption and supervisor HUP, INT and TERM with measurements
+   pending.
+6. Startup failure recovery and reporting of service restoration failure.
+7. Rejection of extra device holders without signaling them.
+8. Rejection of profile and failure-fixture symlinks out of staging.
+9. Cleanup guards for active stages, out-of-scope paths, nested mounts and
+   outward symlinks.
+
 ## ZML-05 owner acceptance
 
 Independent metadata safety review passed for tested commit
 `c75559c1621c65bd5dc08980fd9052e184a9ad3f`. All three required GitHub CI checks
 passed on push and PR for that commit. Owner acceptance is complete.
-Integration through PR #4 is pending. [PR #4](https://github.com/looden-development/zero-module-lab/pull/4)
+Integrated through PR #4. Post-merge CI passed. [PR #4](https://github.com/looden-development/zero-module-lab/pull/4)
 
 ### ZML-05V desktop acceptance
 
@@ -553,21 +672,33 @@ the image and the extracted partition.
     debugfs -R "dump /usr/lib/aarch64-linux-gnu/$lib runtime/usr/lib/aarch64-linux-gnu/$lib" rootfs.ext4
     test -s "runtime/usr/lib/aarch64-linux-gnu/$lib"
   done
+  # For this image the libxkbcommon.so.0 link points to libxkbcommon.so.0.13.1.
+  debugfs -R 'dump /usr/lib/aarch64-linux-gnu/libxkbcommon.so.0.13.1 runtime/usr/lib/aarch64-linux-gnu/libxkbcommon.so.0' rootfs.ext4
+  test -s runtime/usr/lib/aarch64-linux-gnu/libxkbcommon.so.0
+  debugfs -R 'rdump /usr/share/X11/xkb runtime' rootfs.ext4
+  test -s runtime/xkb/rules/evdev
   ln -s usr/lib runtime/lib
   ln -s aarch64-linux-gnu/ld-linux-aarch64.so.1 runtime/usr/lib/ld-linux-aarch64.so.1
   ln -s libstdc++.so.6.0.33 runtime/usr/lib/aarch64-linux-gnu/libstdc++.so.6
 )
 
 # Use the same toolchain PATH as for the ARM64 Release build.
-cmake -S . -B build/zml-03/arm64-emu -DCMAKE_BUILD_TYPE=Release \
+runtime="$PWD/build/vendor/runtime/usr/lib/aarch64-linux-gnu"
+loader="$PWD/build/vendor/vendor-ld-linux-aarch64.so.1"
+export XKB_CONFIG_ROOT="$PWD/build/vendor/runtime/xkb"
+install -m 755 "$runtime/ld-linux-aarch64.so.1" "$loader"
+cmake -S . -B build/arm64-emu -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake \
-  "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-cpu;cortex-a53;-L;$PWD/build/vendor/runtime"
-cmake --build build/zml-03/arm64-emu --parallel
-ctest --test-dir build/zml-03/arm64-emu --output-on-failure --no-tests=error
-cmp build/zml-03/arm64/zero-module-lab build/zml-03/arm64-emu/zero-module-lab
+  -DZML_ARM64_XKB_ROOT="$PWD/build/arm64-xkb/usr" \
+  "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-cpu;cortex-a53;-L;/;$loader;--library-path;$runtime"
+cmake --build build/arm64-emu --parallel
+ctest --test-dir build/arm64-emu --output-on-failure --no-tests=error
+cmp build/arm64/zero-module-lab build/arm64-emu/zero-module-lab
 ```
 
 These emulated userspace tests use the loader and libc from the selected image.
+Invoking the loader explicitly avoids QEMU prefix remapping of the filesystem
+root, which would otherwise affect descriptor-relative session storage tests.
 The CI ARM64 job cross-builds and checks ELF metadata. The native CI jobs
 build and run CTest in Debug and Release.
 
@@ -576,6 +707,15 @@ collector and worker add `GLIBC_2.32`, `GLIBC_2.33`, `GLIBCXX_3.4.11`,
 `GLIBCXX_3.4.20` and `GLIBCXX_3.4.22` to the checked symbol set. The reference
 vendor runtime supplies these versions. The headless tests use a synthetic
 filesystem, including under QEMU. They never run a real inventory.
+
+ZML-06A retains the same interpreter and direct libraries. User-local session
+storage adds `GLIBC_2.25` for `getrandom` and `GLIBC_2.28` for
+`renameat2`. The reference vendor runtime supplies both versions. The native
+and QEMU session tests use temporary directories, not owner data or hardware.
+ZML-06A.3 additionally links `libxkbcommon.so.0` (`V_0.5.0`) and requires
+`GLIBCXX_3.4.9` for reading the vendor map. The ELF checks cover these version
+requirements. The QEMU input tests use the reference image's ARM64 XKB library
+and layout data with synthetic evdev events.
 
 ## ZML-02H physical acceptance
 

@@ -6,7 +6,7 @@
 int main(int argc, char* argv[])
 {
     if (argc == 1) {
-        zml::App app(zml::user_config_path());
+        zml::App app(zml::user_config_path(), zml::user_sessions_path());
         return zml::run_platform(app);
     }
 

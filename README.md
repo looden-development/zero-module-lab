@@ -30,9 +30,20 @@ is blocked. The other 11 modules remain **Planned**.
 ZML-05 passed owner acceptance on desktop (29/29) and Cardputer Zero (28/28).
 Bus Diagnostics is **Hardware Verified** for the tested Cardputer Zero
 configuration and observed metadata-only behavior. Active peripheral access
-remains blocked. PR #4 is pending owner merge.
+remains blocked. ZML-05 was integrated through PR #4 and post-merge CI passed.
 [Bus Diagnostics acceptance and runtime baseline](docs/BUILD.md#zml-05-owner-acceptance)
 [Bus Diagnostics metadata and safety](docs/BUS-DIAGNOSTICS.md)
+
+ZML-06A adds **Lab Sessions** for creating, renaming, duplicating and deleting
+saved experiment templates. Sessions do not run experiments or authorize
+hardware access. The owner reported **37/37** on the ZML-06A.1 desktop candidate
+and **12/12** for the ZML-06A.2 Home shortcuts. ZML-06A.3 passed **49/49** in
+physical owner QA on 2026-12-06. Lab Sessions is **Hardware Verified** for the
+tested Cardputer Zero workflows, including native text input and storage
+restart and isolation on private tmpfs. ZML-06A is ready for owner merge in
+PR #5. Active peripheral access remains blocked.
+[ZML-06A acceptance and runtime baseline](docs/BUILD.md#zml-06a-owner-acceptance)
+[Lab Sessions controls and persistence](docs/LAB-SESSIONS.md)
 
 ## Build and test
 
@@ -48,8 +59,10 @@ ctest --test-dir build/native-debug --output-on-failure
 
 Use **F/X** to move up or down and **Z/C** to edit settings left or right.
 These keys work without Fn. **WASD** and the arrow keys are alternatives.
-Use **Enter** to open or save and **Esc** to go back. Keys **1–5** open the
-corresponding Home item. Settings provide three skins with Dark and Light modes.
+Use **Enter** to open or save and **Esc** to go back. On Home, keys **1–6** open
+Modules, Lab Sessions, Bus Diagnostics, Settings, About and Exit in visual
+order. In a session name, digits type normally. Settings provide three skins
+with Dark and Light modes.
 [Controls, Release and ARM64 build instructions](docs/BUILD.md)
 
 Open **Modules → Unit ENV-II → Mock demo** and press **Enter** to start
@@ -110,7 +123,8 @@ access requires separate authorization.
 
 Read the mandatory [hardware safety rules](docs/HARDWARE_SAFETY.md) before any
 hardware work. See the [project plan](docs/PROJECT.md) for technical direction,
-development roles and the roadmap, and [AGENTS.md](AGENTS.md) for development rules.
+development roles and the roadmap, and [AGENTS.md](AGENTS.md) for development rules
+including [risk-based validation](AGENTS.md#risk-based-validation).
 
 ## License and independence
 

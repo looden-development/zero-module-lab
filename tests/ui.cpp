@@ -33,7 +33,8 @@ void evdev_keymap()
         {KEY_C, Key::right}, {KEY_D, Key::right}, {KEY_RIGHT, Key::right},
         {KEY_ENTER, Key::enter}, {KEY_KPENTER, Key::enter}, {KEY_ESC, Key::back},
         {KEY_1, Key::one}, {KEY_2, Key::two}, {KEY_3, Key::three},
-        {KEY_4, Key::four}, {KEY_5, Key::five}, {KEY_SPACE, Key::none},
+        {KEY_4, Key::four}, {KEY_5, Key::five}, {KEY_6, Key::six}, {KEY_BACKSPACE, Key::backspace},
+        {KEY_SPACE, Key::none},
     };
     for (const auto& entry : cases) {
         check(map_evdev_key(entry.code) == entry.key, "Unexpected evdev key mapping");
@@ -56,18 +57,51 @@ struct TempDirectory {
     fs::path path;
 };
 
+void home_navigation(const fs::path& config)
+{
+    constexpr std::array expected{
+        Screen::catalog, Screen::sessions, Screen::diagnostics, Screen::settings, Screen::about, Screen::exit,
+    };
+    constexpr std::array codes{KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6};
+    App sequential(config);
+    check(!sequential.dispatch(Key::up), "Home first row stays bounded");
+    for (std::size_t row = 0; row < expected.size(); ++row) {
+        App direct(config);
+        EvdevTextKeys keys;
+        check(handle_evdev_key(direct, keys, codes[row], 1) &&
+              direct.screen() == expected[row] && direct.home_index() == static_cast<int>(row),
+              "Each evdev digit opens the corresponding visual Home entry");
+        check(sequential.home_index() == static_cast<int>(row), "Sequential Home selection matches visual row");
+        if (row + 1 == expected.size()) {
+            check(!sequential.dispatch(Key::down), "Home last row stays bounded");
+        }
+        check(sequential.dispatch(Key::enter) && sequential.screen() == expected[row],
+              "Enter opens the visual Home entry");
+        if (row + 1 < expected.size()) {
+            check(sequential.dispatch(Key::back) && sequential.screen() == Screen::home &&
+                  sequential.home_index() == static_cast<int>(row) && sequential.dispatch(Key::down),
+                  "Esc restores Home selection before moving to the next entry");
+        }
+    }
+}
+
 void home_and_catalog(const fs::path& config)
 {
     App app(config);
     check(app.screen() == Screen::home && app.home_index() == 0, "Home starts at Modules");
     check(!app.dispatch(Key::up), "Home top stays bounded");
     check(app.dispatch(Key::down) && app.home_index() == 1, "Home moves down");
-    check(app.dispatch(Key::enter) && app.screen() == Screen::diagnostics, "Enter opens diagnostics");
+    check(app.dispatch(Key::enter) && app.screen() == Screen::sessions, "Lab Sessions follows Modules");
+    check(app.dispatch(Key::back) && app.screen() == Screen::home, "Sessions return Home");
+    check(app.dispatch(Key::two) && app.screen() == Screen::sessions, "Home shortcut 2 opens Sessions");
+    app.dispatch(Key::back);
+    check(app.dispatch(Key::down) && app.dispatch(Key::enter) && app.screen() == Screen::diagnostics,
+          "Enter opens diagnostics after Sessions");
     check(app.dispatch(Key::enter) && app.diagnostics().page() == BusPage::adapters &&
           !app.diagnostics().snapshot() && !app.dispatch(Key::enter), "Diagnostics starts without a snapshot");
     check(app.dispatch(Key::back) && app.diagnostics().page() == BusPage::overview, "Inventory returns to overview");
     check(app.dispatch(Key::back) && app.screen() == Screen::home, "Diagnostics returns Home");
-    check(app.dispatch(Key::four) && app.screen() == Screen::about, "Home shortcut opens About");
+    check(app.dispatch(Key::five) && app.screen() == Screen::about, "Home shortcut opens About");
     check(app.dispatch(Key::back) && app.screen() == Screen::home, "About returns Home");
     check(app.dispatch(Key::one) && app.screen() == Screen::catalog, "Home shortcut opens catalog");
     check(!app.dispatch(Key::up), "Catalog top stays bounded");
@@ -107,7 +141,7 @@ void home_and_catalog(const fs::path& config)
     }
     check(app.first_module() == 0 && app.module_index() == 0, "Catalog returns to top");
     check(app.dispatch(Key::back) && app.screen() == Screen::home, "Catalog returns Home");
-    check(app.dispatch(Key::five) && app.screen() == Screen::exit, "Exit terminates navigation");
+    check(app.dispatch(Key::six) && app.screen() == Screen::exit, "Exit terminates navigation");
     check(!app.dispatch(Key::one), "Exited application stays exited");
 }
 
@@ -123,11 +157,11 @@ void preferences(const fs::path& dir)
     check(user_config_path() == dir / ".config/zero-module-lab/appearance.conf", "HOME config fallback");
     {
         App app(config);
-        check(app.dispatch(Key::three) && app.screen() == Screen::settings, "Home opens Settings");
+        check(app.dispatch(Key::four) && app.screen() == Screen::settings, "Home opens Settings");
         check(app.dispatch(Key::left) && app.appearance().skin == Skin::retro, "Skin wraps and previews");
         check(!fs::exists(config), "Preview writes nothing");
         check(app.dispatch(Key::back) && app.appearance() == fallback, "Escape reverts preview");
-        check(app.dispatch(Key::three) && app.dispatch(Key::right), "Select next skin");
+        check(app.dispatch(Key::four) && app.dispatch(Key::right), "Select next skin");
         check(app.dispatch(Key::down) && app.dispatch(Key::right), "Dark/light preview is independent");
         check(app.appearance() == Preferences{Skin::industrial, Mode::light}, "Both choices previewed");
         check(app.dispatch(Key::enter) && app.save_status() == SaveStatus::saved, "Confirmed save");
@@ -149,7 +183,7 @@ void preferences(const fs::path& dir)
     const auto blocked = dir / "blocked.conf";
     fs::create_directory(blocked);
     App failing(blocked);
-    check(failing.dispatch(Key::three) && failing.dispatch(Key::right) && failing.dispatch(Key::enter),
+    check(failing.dispatch(Key::four) && failing.dispatch(Key::right) && failing.dispatch(Key::enter),
           "Attempt to confirm with an unavailable destination");
     check(failing.save_status() == SaveStatus::failed && failing.has_preview(),
           "Failed replacement stays unsaved");
@@ -275,7 +309,7 @@ void bus_appearance(const fs::path& config, const fs::path& screenshots, const s
         }
     };
     App app(config);
-    check(app.dispatch(Key::two) && app.diagnostics().mock(), "Diagnostics fixture is explicitly marked mock");
+    check(app.dispatch(Key::three) && app.diagnostics().mock(), "Diagnostics fixture is explicitly marked mock");
     capture(app, "before-refresh");
     const Frame idle = frame;
     check(app.dispatch(Key::left), "Z refreshes diagnostics");
@@ -321,7 +355,7 @@ void bus_appearance(const fs::path& config, const fs::path& screenshots, const s
     for (const auto& fixture : std::array<std::pair<BusProvider, const char*>, 3>{
              {{unavailable_bus, "unavailable"}, {failed_bus, "error"}, {partial_bus, "partial"}}}) {
         App state(config, MockEnvTransport::Scenario::normal, fixture.first);
-        state.dispatch(Key::two);
+        state.dispatch(Key::three);
         state.dispatch(Key::left);
         state.dispatch(Key::enter);
         capture(state, fixture.second);
@@ -348,7 +382,7 @@ void empty_bus_appearance(const fs::path& config, const fs::path& screenshots, c
     }();
     App app(config);
     Frame reference, frame;
-    check(app.dispatch(Key::two), "Open diagnostics for empty inventories");
+    check(app.dispatch(Key::three), "Open diagnostics for empty inventories");
     for (std::size_t i = 0; i < pages.size(); ++i) {
         if (i != 0) check(app.dispatch(Key::down), "Select the next empty inventory");
         check(app.dispatch(Key::enter) && app.diagnostics().page() == pages[i], "Open the empty inventory");
@@ -393,6 +427,58 @@ void empty_bus_appearance(const fs::path& config, const fs::path& screenshots, c
     }
 }
 
+void session_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    TempDirectory temp;
+    App app(config, temp.path / "sessions");
+    Frame frame;
+    auto capture = [&](const char* name) {
+        render(app, frame);
+        if (!screenshots.empty()) image(screenshots / (prefix + "-sessions-" + name + ".ppm"), frame);
+    };
+
+    app.dispatch(Key::two);
+    capture("empty");
+    app.dispatch(Key::enter);
+    app.accept_text(std::string(32, 'W'));
+    capture("editor");
+    app.dispatch(Key::enter);
+    check(app.sessions().page() == SessionPage::details, "Confirmed draft opens Details");
+    capture("details");
+    app.dispatch(Key::down);
+    app.dispatch(Key::enter);
+    capture("duplicate");
+    app.dispatch(Key::back);
+    app.dispatch(Key::down);
+    app.dispatch(Key::down);
+    app.dispatch(Key::enter);
+    check(app.sessions().page() == SessionPage::delete_confirm, "Delete preview uses shared appearance");
+    capture("delete");
+    app.dispatch(Key::back);
+    app.dispatch(Key::back);
+    const auto storage = temp.path / "sessions";
+    const SessionStore store(storage);
+    for (const auto* name : {"Bench A", "Bench C", "Bench D", "Bench E", "Bench F"}) {
+        check(store.create({new_session_id(), name, {}}) == SessionResult::ok, "Populate session list");
+    }
+    app.dispatch(Key::back);
+    app.dispatch(Key::two);
+    for (int i = 0; i < 6; ++i) app.dispatch(Key::down);
+    check(app.sessions().first() == 2, "Scroll enough to expose the selected long name");
+    capture("list");
+    App blocked(config, config / "unavailable");
+    blocked.dispatch(Key::two);
+    render(blocked, frame);
+    if (!screenshots.empty()) image(screenshots / (prefix + "-sessions-load-error.ppm"), frame);
+    blocked.dispatch(Key::enter);
+    blocked.accept_text("Keep this draft");
+    blocked.dispatch(Key::enter);
+    check(blocked.wants_text() && blocked.sessions().result() == SessionResult::unavailable &&
+          blocked.sessions().name() == "Keep this draft", "Failed save retains edits");
+    render(blocked, frame);
+    if (!screenshots.empty()) image(screenshots / (prefix + "-sessions-save-error.ppm"), frame);
+}
+
 void appearances(const fs::path& config, const fs::path& screenshots)
 {
     Frame frame;
@@ -423,7 +509,7 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                 image(screenshots / (prefix + "-home.ppm"), frame);
             }
 
-            app.dispatch(Key::three);
+            app.dispatch(Key::four);
             render(app, frame);
             if (!screenshots.empty()) {
                 image(screenshots / (prefix + "-settings.ppm"), frame);
@@ -447,14 +533,15 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             }
             capture("module-catalog-end");
             app.dispatch(Key::back);
-            app.dispatch(Key::two);
+            app.dispatch(Key::three);
             capture("bus-diagnostics");
             app.dispatch(Key::back);
-            app.dispatch(Key::four);
+            app.dispatch(Key::five);
             capture("about");
             envii_appearance(config, screenshots, prefix);
             bus_appearance(config, screenshots, prefix);
             empty_bus_appearance(config, screenshots, prefix);
+            session_appearance(config, screenshots, prefix);
         }
     }
 }
@@ -467,6 +554,7 @@ int main(int argc, char* argv[])
     check(argc == 1 || capture, "Usage: zml-ui-tests [--screenshots DIRECTORY]");
     const TempDirectory temp;
     evdev_keymap();
+    home_navigation(temp.path / "missing.conf");
     home_and_catalog(temp.path / "missing.conf");
     preferences(temp.path);
     appearances(temp.path / "appearance.conf", capture ? fs::path(argv[2]) : fs::path{});

@@ -6,9 +6,6 @@
 namespace zml {
 namespace {
 
-constexpr std::array home_screens{Screen::catalog, Screen::diagnostics, Screen::settings,
-                                  Screen::about, Screen::exit};
-
 int step(Key key, Key previous, Key next)
 {
     if (key == previous) {
@@ -19,29 +16,37 @@ int step(Key key, Key previous, Key next)
 
 } // namespace
 
-App::App(std::filesystem::path config, MockEnvTransport::Scenario mock, BusProvider fixture)
+App::App(std::filesystem::path config, MockEnvTransport::Scenario mock, BusProvider fixture,
+         std::filesystem::path sessions)
     : config_(std::move(config)), saved_(load_preferences(config_)), preview_(saved_), env_mock_(mock),
-      bus_fixture_(fixture)
+      bus_fixture_(fixture), sessions_(std::move(sessions))
+{
+}
+
+App::App(std::filesystem::path config, std::filesystem::path sessions)
+    : App(std::move(config), MockEnvTransport::Scenario::normal, fixture_bus_snapshot, std::move(sessions))
 {
 }
 
 bool App::handle_home(Key key)
 {
-    if (key >= Key::one && key <= Key::five) {
+    if (key >= Key::one && key <= Key::six) {
         home_ = static_cast<int>(key) - static_cast<int>(Key::one);
     } else if (key != Key::enter) {
         const int next = std::clamp(home_ + step(key, Key::up, Key::down), 0,
-                                    static_cast<int>(home_screens.size()) - 1);
+                                    static_cast<int>(home_items.size()) - 1);
         return std::exchange(home_, next) != next;
     }
 
-    screen_ = home_screens[home_];
+    screen_ = home_items[home_].screen;
     if (screen_ == Screen::settings) {
         preview_ = saved_;
         setting_ = 0;
         save_status_ = SaveStatus::none;
     } else if (screen_ == Screen::diagnostics) {
         diagnostics_.enter();
+    } else if (screen_ == Screen::sessions) {
+        sessions_.open();
     }
     return true;
 }
@@ -151,6 +156,13 @@ bool App::dispatch(Key key, EnvTime now)
     }
     if (screen_ == Screen::home) {
         return handle_home(key);
+    }
+    if (screen_ == Screen::sessions) {
+        if (key == Key::back) {
+            if (!sessions_.back()) screen_ = Screen::home;
+            return true;
+        }
+        return sessions_.handle(key);
     }
     if (screen_ == Screen::diagnostics) {
         if (key == Key::back) {

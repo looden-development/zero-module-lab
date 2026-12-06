@@ -2,7 +2,12 @@
 
 #include "app.hpp"
 
+#include <array>
+#include <cstdint>
 #include <linux/input-event-codes.h>
+#include <string_view>
+
+struct xkb_state;
 
 namespace zml {
 
@@ -20,8 +25,35 @@ inline Key map_evdev_key(unsigned code)
     case KEY_3: return Key::three;
     case KEY_4: return Key::four;
     case KEY_5: return Key::five;
+    case KEY_6: return Key::six;
+    case KEY_BACKSPACE: return Key::backspace;
     default: return Key::none;
     }
 }
+
+inline constexpr char cardputer_keymap[] = "/usr/share/keymaps/tca8418_keypad_m5stack_keymap.map";
+
+// The driver selects the layer. The vendor map and XKB translate its evdev events.
+class EvdevTextKeys {
+public:
+    EvdevTextKeys() = default; // Navigation only.
+    explicit EvdevTextKeys(const char* map_path);
+    ~EvdevTextKeys();
+    EvdevTextKeys(const EvdevTextKeys&) = delete;
+    EvdevTextKeys& operator=(const EvdevTextKeys&) = delete;
+
+    const char* error() const { return error_; }
+    void reset_state();
+    // The returned UTF-8 is valid until the next event.
+    std::string_view update(unsigned code, int value);
+
+private:
+    std::array<std::uint32_t, KEY_CNT> symbols_{};
+    xkb_state* state_ = nullptr;
+    const char* error_ = nullptr;
+    char text_[8]{};
+};
+
+bool handle_evdev_key(App& app, EvdevTextKeys& text_keys, unsigned code, int value);
 
 } // namespace zml
