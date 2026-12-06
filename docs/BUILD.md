@@ -37,8 +37,8 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 ```
 
 The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
-appearance combinations, including empty, editor, duplicate, delete and
-storage errors. See the [ENV-II implementation record](ENV-II.md) and
+appearance combinations, including the builder, module picker, instance
+editor and confirmations. See the [ENV-II implementation record](ENV-II.md) and
 [Lab Sessions controls and persistence](LAB-SESSIONS.md).
 
 ### Keyboard and appearance
@@ -310,10 +310,12 @@ Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
 ## ZML-06A owner acceptance
 
-**ZML-06A — ACCEPTED / READY FOR OWNER MERGE / ACTIVE HARDWARE ACCESS BLOCKED**
+**ZML-06A — ACCEPTED / INTEGRATED / ACTIVE HARDWARE ACCESS BLOCKED**
 
 Acceptance applies to the candidates below. The final acceptance and QA policy
-update changes documentation only. [PR #5](https://github.com/looden-development/zero-module-lab/pull/5)
+update changed documentation only. ZML-06A was integrated at
+`c84d8f013cf37d15a0077b0607169ea2d7ccfb69` and post-merge CI passed.
+[PR #5](https://github.com/looden-development/zero-module-lab/pull/5)
 
 ### ZML-06AV desktop acceptance
 

@@ -479,6 +479,43 @@ void session_appearance(const fs::path& config, const fs::path& screenshots, con
     if (!screenshots.empty()) image(screenshots / (prefix + "-sessions-save-error.ppm"), frame);
 }
 
+void builder_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    const TempDirectory temp;
+    const LabSession example{std::string(32, 'a'), "Workshop Sensor Bench", {
+        {std::string(32, 'b'), "m5stack.pahub-2-1", {RouteKind::grove, {}, {}}, true, {}},
+        {std::string(32, 'c'), "m5stack.env-ii", {RouteKind::parent, std::string(32, 'b'), 2}, true,
+         {1, "graph=humidity"}},
+        {std::string(32, 'd'), "m5stack.env-ii", {RouteKind::parent, std::string(32, 'b'), 5}, false,
+         {1, "graph=pressure"}},
+    }};
+    const auto directory = temp.path / "sessions";
+    check(SessionStore(directory).create(example) == SessionResult::ok, "Build renderer fixture for planned setup");
+    App app(config, directory);
+    auto keys = [&](std::initializer_list<Key> sequence) {
+        for (const auto key : sequence) check(app.dispatch(key), "Builder render fixture navigation");
+    };
+    auto capture = [&](SessionPage page, const char* name) {
+        check(app.sessions().page() == page, "Render the expected builder page");
+        Frame frame;
+        render(app, frame);
+        if (!screenshots.empty()) image(screenshots / (prefix + "-builder-" + name + ".ppm"), frame);
+    };
+    keys({Key::two, Key::down, Key::enter, Key::down, Key::down, Key::down, Key::enter, Key::enter});
+    capture(SessionPage::module_picker, "picker");
+    keys({Key::back, Key::down, Key::down, Key::enter, Key::right, Key::down, Key::down, Key::down});
+    capture(SessionPage::instance_editor, "instance");
+    keys({Key::back});
+    capture(SessionPage::setup, "setup");
+    keys({Key::down, Key::down});
+    capture(SessionPage::setup, "save");
+    keys({Key::up, Key::up});
+    keys({Key::back});
+    capture(SessionPage::discard_setup_confirm, "discard");
+    keys({Key::back, Key::up, Key::enter, Key::down, Key::down, Key::down, Key::down, Key::enter});
+    capture(SessionPage::remove_instance_confirm, "remove");
+}
+
 void appearances(const fs::path& config, const fs::path& screenshots)
 {
     Frame frame;
@@ -542,6 +579,7 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             bus_appearance(config, screenshots, prefix);
             empty_bus_appearance(config, screenshots, prefix);
             session_appearance(config, screenshots, prefix);
+            builder_appearance(config, screenshots, prefix);
         }
     }
 }

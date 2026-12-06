@@ -1,6 +1,6 @@
 # Lab Sessions
 
-ZML-06A manages named, reusable session templates. Open **Lab Sessions** on
+Lab Sessions manages named, reusable session templates. Open **Lab Sessions** on
 Home with **2**, or select it just below Modules. Use **F/X** to move,
 **Enter** to open and **Esc** to go back. Home shortcuts 1–6 follow the
 visual order: Modules, Lab Sessions, Bus Diagnostics, Settings, About, Exit.
@@ -10,19 +10,19 @@ Zero configuration. [Acceptance and runtime baseline](BUILD.md#zml-06a-owner-acc
 
 ## Create and edit
 
-Select **New session**, enter a name and confirm with Enter. This version
-creates empty templates. Empty details indicate that no modules are configured
-and session execution is unavailable. An existing record with instances shows a
-count. The foundation has no instance or topology editor.
+Select **New session**, enter a name and confirm with Enter. A new template
+starts empty. The details screen shows the instance count and offers
+**Edit setup** for a saved template. Session execution remains unavailable.
 
 - **Rename** updates the name without changing the saved identity. Confirming
   an unchanged name does not rewrite it.
 - **Duplicate** opens a confirmable name editor with a suggested name ending in
   ` copy`. A successful copy gets a new session ID and new instance IDs.
-  References to a parent within the source session are remapped to the copy.
+  Per-instance settings and roles are preserved. References to a parent within
+  the source session are remapped to the new instance IDs.
 - **Delete** defaults to **Cancel**. Use **X** to select **Delete saved
   session**, then Enter to remove only that record.
-- **Esc** discards unpublished changes. Drafts are held in memory. An invalid
+- **Esc** cancels an unpublished name edit. Drafts are held in memory. An invalid
   name, a conflicting saved name or a failed write leaves the draft visible.
   After correcting the input or storage problem, press Enter to retry.
 
@@ -59,6 +59,66 @@ text.
 [Vendor userspace symbol map](https://raw.githubusercontent.com/m5stack/m5stack-linux-dtoverlays/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/tca8418-1.0/tca8418_keypad_m5stack_keymap.map)
 [APPLaunch evdev and XKB implementation](https://github.com/CardputerZero/launcher/blob/d59f15918c473bc61de13b4960d69ce0e7514899/ext_components/cp0_lvgl/src/cp0/cp0_lvgl_keyboard.c)
 
+## Edit setup (ZML-06B)
+
+Open a saved template and choose **Edit setup**. The builder shows its name,
+instance count and **Unsaved changes** when the draft differs from the saved
+setup. Use **F/X** to move through **Add module**, the scrollable instance
+list and **Save session**. Enter opens the catalog picker, edits the focused
+instance or saves the setup. The picker offers all 12 catalog entries. New
+instances start **Required** and **Unassigned**. Copies of the same type can
+have different roles, routes and settings. Short labels such as **ENV-II #2**
+are display ordinals and can change after removal. The stored IDs do not change.
+
+In the instance editor, use **F/X** to choose a field and **Z/C** to change
+its value. Choose **Remove module** with Enter and confirm explicitly.
+Removing a parent reassigns its direct children to **Unassigned** after
+confirmation. It does not remove children or rewrite their settings.
+Cancel is the default. Esc backs out of the editor or picker to the draft.
+Leaving a modified draft prompts for **Keep editing** or **Discard changes**.
+Only **Save session** publishes the setup. There is no autosave.
+
+### Planned routes
+
+Routes are offline plans, not proof of electrical compatibility, detected
+connections or permission to connect anything.
+
+| Choice | Offered for |
+| --- | --- |
+| **Unassigned** | Every instance. Use this when the interface is not established. |
+| **Grove** or **PaHub v2.1 CH0–CH5** | Units with documented Grove I²C interfaces: ENV-II, Joystick2, Scroll, Step16, ByteButton, PaHub v2.1 and EXT.IO2. The parent must be an eligible PaHub instance in the same template. |
+| **EXT (unverified)** | Cap LoRa-1262 as a Cap-interface planning placeholder. Pinout and electrical compatibility on Cardputer Zero are not verified. |
+
+PaHub options exclude the current instance and its descendants. Unit RGB U003
+uses the SK6812 LED signal, not I²C, so it is not offered as a PaHub child.
+Other unsupported interfaces stay Unassigned. Existing structurally valid v1
+routes outside these choices remain intact and appear as legacy plans until
+explicitly changed. The builder does not check I²C addresses, channel
+occupancy, power or the feasibility of a physical topology.
+[Cardputer Zero interfaces](https://docs.m5stack.com/en/CardputerZero)
+[PaHub v2.1](https://docs.m5stack.com/en/unit/Unit_PaHub_v2.1?id=datasheets)
+[PaHub channel labels](https://m5stack.oss-cn-shenzhen.aliyuncs.com/resource/docs/static/pdf/static/en/unit/Unit-PaHub%20v2.1.pdf)
+[Unit RGB pin map](https://docs.m5stack.com/en/unit/Unit_RGB#pinmap)
+[Cap LoRa-1262](https://docs.m5stack.com/en/cap/Cap_LoRa-1262)
+
+The Grove I²C choices are based on the units' documented interfaces.
+[ENV-II](https://docs.m5stack.com/en/unit/Unit_ENV-II)
+[Joystick2](https://docs.m5stack.com/en/unit/Unit_Joystick2)
+[Scroll](https://docs.m5stack.com/en/unit/Unit_Scroll)
+[Step16](https://docs.m5stack.com/en/unit/Unit_Step16)
+[ByteButton](https://docs.m5stack.com/en/unit/Unit_ByteButton)
+[EXT.IO2](https://docs.m5stack.com/en/unit/Unit_EXT.IO2)
+
+### ENV-II configuration
+
+**Default graph** stores a per-instance `EnvMetric` for future use:
+Temperature, Humidity or Pressure. In ENV-II configuration version 1,
+Temperature uses the empty payload; Humidity and Pressure use the ASCII
+payloads `graph=humidity` and `graph=pressure`, encoded as hex in the record.
+The standalone ENV-II mock is unchanged. Other modules show that settings
+are unavailable. Unknown module types, unsupported configuration versions
+and unrecognized payloads are preserved without replacing them with defaults.
+
 ## Version 1 record
 
 The file is `<session-id>.zml`. Session and instance IDs are randomly
@@ -67,8 +127,9 @@ characters. Module type IDs, such as `m5stack.env-ii` and
 `m5stack.pahub-2-1`, are explicit stable strings independent of catalog
 order, display name and driver status. Multiple instances may reference the
 same type. An instance has its own ID, a required/optional flag, a planned
-route and a versioned opaque configuration. There are no driver-specific
-parameters defined or applied in this phase.
+route and a versioned configuration payload. With the exception of the
+ENV-II graph setting, payloads are opaque to the builder. None is applied to
+a driver.
 
 The LF-delimited file contains the exact header `ZML-SESSION 1`, session ID,
 name and decimal instance count on separate lines, then one space-delimited
@@ -92,7 +153,7 @@ filenames), 16 instances per record, 256 payload bytes per instance, 16 KiB
 per record and at most 256 directory entries examined per load or save.
 Incomplete lists are marked as partial. Invalid, oversized, unreadable and
 unsupported records are left in place and are not listed as usable. A limited
-inventory cannot authorize a create or rename.
+inventory cannot authorize a create or update.
 
 ## Location and failure behavior
 
@@ -117,10 +178,13 @@ traversal components and only reads private, single-link regular records. A
 Linux `O_PATH` descriptor pins each candidate for inspection before the
 verified inode is reopened through `/proc/self/fd` for reading. A missing
 procfs or unsupported filesystem is an error, with no unsafe fallback.
-Advisory directory locks coordinate ZML processes. Rename/delete recheck the
-selected record before changing it, and create uses atomic no-replace
-publication. Do not edit the same files concurrently with tools that ignore
-these locks.
+Advisory directory locks coordinate ZML processes. Setup updates and renames
+check the original record under the lock and compare the entire validated
+record for unchanged saves. They reject stale edits without overwriting the
+newer record or clearing the draft. Changing only a route or settings still
+saves. An unchanged record is not rewritten. Delete also rechecks the
+original, and create uses atomic no-replace publication. Do not edit the
+same files concurrently with tools that ignore these locks.
 
 A confirmed save writes and syncs a private temporary file in the same
 directory before atomic publication, then syncs the directory. An error
@@ -169,3 +233,23 @@ on Cardputer Zero with external modules disconnected. Choose checks for the
 affected workflows rather than repeating the completed checklist.
 [APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff)
 [Risk-based validation](../AGENTS.md#risk-based-validation)
+
+## ZML-06B owner QA
+
+The builder has not had physical owner acceptance yet. Use an isolated
+profile on Cardputer Zero with external modules disconnected. These checks
+target the new editor and do not repeat ZML-06AH.
+
+1. Open a saved template, add modules from the picker and confirm removing
+   an ordinary instance. Check the count.
+2. Add two ENV-II instances and confirm their short labels distinguish them.
+3. Plan Grove for a PaHub and assign the sensors to two channels. Check the
+   CH0–CH5 range and that RGB is not offered as a PaHub child.
+4. Make one sensor Optional and verify the other remains Required.
+5. Set distinct default graphs for the two ENV-II instances.
+6. Cancel parent removal once, then confirm it. The parent disappears and
+   the dependent instances remain Unassigned with settings intact.
+7. Save without renaming and reopen to verify the setup. Modify it again and
+   discard to confirm only the saved state reopens.
+8. Check readability, focus and F/X/Z/C, Enter and Esc on the new screens.
+   As a smoke check, confirm Rename still opens the native name editor.

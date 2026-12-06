@@ -34,6 +34,7 @@ void SessionView::open()
 bool SessionView::back()
 {
     if (page_ == SessionPage::list) return false;
+    if (page_ >= SessionPage::setup) return back_setup();
     if (published_) {
         // The atomic operation already happened. Reopen what is presently on disk.
         open();
@@ -91,8 +92,6 @@ bool SessionView::commit_edit()
         result_ = store_.sync();
     } else if (!valid_session_name(name_)) {
         result_ = SessionResult::invalid;
-    } else if (edit_ == SessionEdit::rename && name_ == selected()->name) {
-        result_ = SessionResult::unchanged;
     } else {
         if (edit_ == SessionEdit::create && (!draft_ || draft_->id.empty())) {
             draft_ = LabSession{new_session_id(), {}, {}};
@@ -128,6 +127,7 @@ bool SessionView::commit_delete()
 
 bool SessionView::handle(Key key)
 {
+    if (page_ >= SessionPage::setup) return handle_setup(key);
     if (page_ == SessionPage::editor) {
         if (key == Key::enter) return commit_edit();
         if (!published_ && key == Key::backspace && !name_.empty()) {
@@ -146,7 +146,9 @@ bool SessionView::handle(Key key)
                 start_edit(SessionEdit::create);
             }
         } else if (page_ == SessionPage::details) {
-            if (action_ == 2) {
+            if (action_ == 3) {
+                start_setup();
+            } else if (action_ == 2) {
                 page_ = SessionPage::delete_confirm;
                 action_ = 0;
             } else {
@@ -162,7 +164,7 @@ bool SessionView::handle(Key key)
     const int direction = key == Key::up ? -1 : key == Key::down ? 1 : 0;
     if (direction == 0 || published_) return false;
     if (page_ != SessionPage::list) {
-        const int next = std::clamp(action_ + direction, 0, page_ == SessionPage::details ? 2 : 1);
+        const int next = std::clamp(action_ + direction, 0, page_ == SessionPage::details ? 3 : 1);
         return std::exchange(action_, next) != next;
     }
     const int next = std::clamp(row_ + direction, 0, static_cast<int>(inventory_.records.size()));
@@ -173,13 +175,16 @@ bool SessionView::handle(Key key)
 std::string_view SessionView::notice() const
 {
     switch (result_) {
-    case SessionResult::invalid: return "Invalid name. Check spaces and length.";
+    case SessionResult::invalid: return page_ >= SessionPage::setup ?
+                                        "Invalid setup. Edit kept." : "Invalid name. Check spaces and length.";
     case SessionResult::name_taken: return "A saved session already uses this name.";
     case SessionResult::limit: return "Session storage limit or partial list.";
     case SessionResult::unavailable: return "Session storage unavailable or busy.";
-    case SessionResult::conflict: return "Record changed. Esc to reload.";
-    case SessionResult::failed: return page_ == SessionPage::delete_confirm ?
-                                       "Delete failed. Record kept." : "Save failed. Edit kept.";
+    case SessionResult::conflict: return page_ >= SessionPage::setup ?
+                                         "Record changed. Discard to reload." : "Record changed. Esc to reload.";
+    case SessionResult::failed: return page_ == SessionPage::delete_confirm ? "Delete failed. Record kept." :
+                                       page_ >= SessionPage::setup ? "Operation failed. Edits kept." :
+                                       "Save failed. Edit kept.";
     case SessionResult::uncertain: return "Change applied. Sync unconfirmed.";
     default: return {};
     }

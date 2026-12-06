@@ -40,10 +40,14 @@ hardware access. The owner reported **37/37** on the ZML-06A.1 desktop candidate
 and **12/12** for the ZML-06A.2 Home shortcuts. ZML-06A.3 passed **49/49** in
 physical owner QA on 2026-12-06. Lab Sessions is **Hardware Verified** for the
 tested Cardputer Zero workflows, including native text input and storage
-restart and isolation on private tmpfs. ZML-06A is ready for owner merge in
-PR #5. Active peripheral access remains blocked.
+restart and isolation on private tmpfs. ZML-06A was integrated through PR #5
+and post-merge CI passed.
 [ZML-06A acceptance and runtime baseline](docs/BUILD.md#zml-06a-owner-acceptance)
-[Lab Sessions controls and persistence](docs/LAB-SESSIONS.md)
+
+ZML-06B adds **Edit setup** for adding, configuring and removing instances in
+saved templates. It stores planned routes and ENV-II graph preferences without
+running sessions or accessing peripherals. The builder awaits focused owner
+QA. [Lab Sessions Builder](docs/LAB-SESSIONS.md#edit-setup-zml-06b)
 
 ## Build and test
 
