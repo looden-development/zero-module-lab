@@ -32,15 +32,29 @@ filenames. If an unreadable record hides a name, it is still protected from
 overwrite by its filename. Home shortcuts and letter navigation are disabled
 while editing. Backspace removes the last character. Enter confirms, Esc cancels.
 
-SDL uses layout-aware text input and accepts only the supported characters.
-On the built-in Cardputer Zero keyboard, the editor uses base evdev letters and
-digits, Shift for uppercase, **Sym+U** for hyphen and **Shift+Space** for
-underscore. It treats those evdev codes directly, without changing the system
-layout. Fn-layer arrow events do not enter text. The built-in mapping is
-based on the vendor v5 overlay and covered by software tests. Confirm the
-physical modifier combinations during owner acceptance.
+SDL uses layout-aware text input. On Cardputer Zero, ZML consumes evdev
+events after the vendor driver has selected the keyboard layer. As in
+APPLaunch, ZML first looks up character overrides in the installed
+`/usr/share/keymaps/tca8418_keypad_m5stack_keymap.map` and uses libxkbcommon
+with evdev/us for other keys. There is no ZML modifier layer or punctuation
+shortcut. If the vendor map is missing, unreadable or invalid, ZML reports
+the error on stderr and disables text insertion while retaining navigation.
+ZML does not write the keymap or change the driver or overlay.
+
+The owner reported kernel `6.18.39+rpt-rpi-v8` and an installed map with
+SHA-256 `ac70eb97e9324a17c60d238f76ff90a3efb154f6bb026650ba78ced0c5b9896c`.
+The map gives code 70 as `_`, 71 as `-` and 74 as `[`. Discovery captured
+Sym (383), Fn (389), Shift (42), Fn+Z (105, Left), and symbol events 74, 71 and
+70. The symbol-event ordering was ambiguous and full translated Shift
+behavior was not physically verified. Neither is inferred from software tests.
+
+ZML-06A.3 corrects MED-02 in software. Session name validation is unchanged
+and rejects native `[` and other unsupported characters without replacing
+them. Arrow events, including Fn-layer arrows, do not insert text.
 [SDL text input](https://wiki.libsdl.org/SDL2/SDL_TextInputEvent)
 [Vendor Cardputer Zero v5 keymap](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/CardputerZero/cardputerzero-v5-overlay.dts)
+[Vendor userspace symbol map](https://raw.githubusercontent.com/m5stack/m5stack-linux-dtoverlays/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/tca8418-1.0/tca8418_keypad_m5stack_keymap.map)
+[APPLaunch evdev and XKB implementation](https://github.com/CardputerZero/launcher/blob/d59f15918c473bc61de13b4960d69ce0e7514899/ext_components/cp0_lvgl/src/cp0/cp0_lvgl_keyboard.c)
 
 ## Version 1 record
 
@@ -136,17 +150,18 @@ ENV-II remains Experimental (mock only).
 
 For desktop and Cardputer Zero owner acceptance, use a throwaway absolute
 `XDG_DATA_HOME` and keep appearance preferences isolated independently.
-With no external modules connected on Cardputer Zero, use the existing
-[APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff).
-For the ZML-06A.2 targeted check, verify the label and destination of each
-Home shortcut in visual order. Traverse the menu with F/X and Enter, confirm
-that shortcut 6 exits only from Home, and type `123456` into a session
-name without leaving the editor. The owner passed 37/37 desktop checks on
-the prior ZML-06A.1 candidate, not on this revised mapping.
+Use the ZML-06A.3 candidate for ZML-06AH. With no external modules connected
+on Cardputer Zero, use the existing [APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff).
+Verify the label and destination of each Home shortcut in visual order.
+Traverse the menu with F/X and Enter, confirm that shortcut 6 exits only from
+Home, and type `123456` into a session name without leaving the editor.
 [Desktop acceptance record](BUILD.md#zml-06av-desktop-acceptance)
 
 For broader acceptance, verify all six appearances, empty and long names,
-text-mode isolation, Backspace, Esc and the platform's modifier behavior.
+text-mode isolation, Backspace and Esc. On Cardputer Zero, use the native
+keyboard legends to type a hyphen and an underscore. Check that the native
+left bracket is rejected without substitution and Fn-layer arrows do not
+insert text. Observe and record native Shift behavior during normal acceptance.
 Create, reopen after restarting, rename, duplicate and cancel then
 confirm deletion. Confirm a duplicate leaves the original intact and a
 deliberately unavailable session path retains unsaved edits. Verify ENV-II is

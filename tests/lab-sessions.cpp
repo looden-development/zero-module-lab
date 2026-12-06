@@ -417,21 +417,33 @@ void workflows(const fs::path& directory)
           remaining.records[0].id == original, "Explicit delete keeps original");
 }
 
-void evdev_editor()
+void evdev_editor(const fs::path& directory)
 {
-    EvdevTextKeys keys;
-    check(keys.update(KEY_F, 1) == 'f' && keys.update(KEY_X, 1) == 'x' &&
-          keys.update(KEY_Z, 1) == 'z' && keys.update(KEY_C, 2) == 'c' &&
-          keys.update(KEY_6, 1) == '6' && keys.update(KEY_KPMINUS, 1) == '-' &&
-          keys.update(KEY_SPACE, 1) == ' ', "Direct keyboard codes for native editor");
-    keys.update(KEY_LEFTSHIFT, 1);
-    check(keys.update(KEY_W, 1) == 'W' && keys.update(KEY_SPACE, 1) == '_' &&
-          keys.update(KEY_5, 1) == 0, "Physical Shift case and underscore shortcut");
-    keys.update(KEY_LEFTSHIFT, 0);
-    keys.update(KEY_LEFTCTRL, 1);
-    check(keys.update(KEY_C, 1) == 0, "Ignore modified letter shortcuts");
-    keys.update(KEY_LEFTCTRL, 0);
-    check(keys.update(KEY_A, 1) == 'a' && keys.update(KEY_S, 0) == 0, "Release restores normal text");
+    const auto vendor_map = directory / "vendor.map";
+    constexpr char fixture[] = "# Sample of the observed vendor keymap format\n\n"
+        "keycode 26 = exclam\nkeycode 70 = underscore # native Sym code\n"
+        "keycode 71 = minus\nkeycode 74 = bracketleft\n\tkeycode 89 = bar\n";
+    std::ofstream(vendor_map) << fixture;
+    EvdevTextKeys keys(vendor_map.c_str());
+    check(!keys.error(), "Vendor mapping and XKB initialize");
+    check(keys.update(70, 1) == "_" && keys.update(71, 1) == "-" && keys.update(74, 1) == "[" &&
+          keys.update(74, 2) == "[" && keys.update(74, 0).empty(), "Native symbol codes win over XKB meanings");
+    check(keys.update(KEY_F, 1) == "f" && keys.update(KEY_6, 1) == "6" &&
+          keys.update(KEY_SPACE, 1) == " " && keys.update(KEY_6, 0).empty(),
+          "XKB interprets letters, digits and space on press only");
+    check(keys.update(42, 1).empty() && keys.update(KEY_W, 1) == "W" &&
+          keys.update(KEY_SPACE, 1) == " " && keys.update(KEY_5, 1) == "%" &&
+          keys.update(71, 1) == "-", "Native Shift events go to XKB, not vendor overrides");
+    check(keys.update(42, 0).empty() && keys.update(KEY_W, 1) == "w",
+          "Native Shift release restores unshifted text");
+    keys.update(42, 1);
+    keys.reset_state();
+    check(keys.update(KEY_W, 1) == "w" && keys.update(74, 1) == "[",
+          "Reset after event loss clears XKB state but retains the vendor map");
+    check(keys.update(383, 1).empty() && keys.update(389, 1).empty() && keys.update(105, 1).empty(),
+          "Native Sym, Fn and Fn-layer Left events are not text");
+    check(keys.update(26, 1) == "!" && keys.update(89, 1) == "|",
+          "Unsupported name symbols retain their actual character meanings");
 
     App app({});
     check(handle_evdev_key(app, keys, KEY_2, 1) && handle_evdev_key(app, keys, KEY_ENTER, 1) &&
@@ -441,9 +453,41 @@ void evdev_editor()
               app.wants_text(), "Evdev digits type once rather than navigate or exit");
     }
     check(app.sessions().name() == "123456", "Evdev preserves all six digits as text");
+    for (const auto code : {KEY_F, KEY_X, KEY_Z, KEY_C, KEY_W, KEY_A, KEY_S, KEY_D}) {
+        check(handle_evdev_key(app, keys, code, 1) && app.wants_text(), "Navigation letters type in the editor");
+    }
+    check(handle_evdev_key(app, keys, 70, 1) && handle_evdev_key(app, keys, 71, 1) &&
+          app.sessions().name() == "123456fxzcwasd_-", "Native allowed symbols are inserted as-is");
+    constexpr unsigned no_text[]{26, 74, 89, KEY_LEFT, 383, 389, KEY_UP, KEY_DOWN, KEY_RIGHT};
+    for (const auto code : no_text) {
+        check(!handle_evdev_key(app, keys, code, 1) && app.wants_text(), "Reject non-text or unsupported input");
+    }
+    check(app.sessions().name() == "123456fxzcwasd_-", "Unsupported input does not change the draft");
     check(handle_evdev_key(app, keys, KEY_ESC, 1) && handle_evdev_key(app, keys, KEY_ESC, 1) &&
           handle_evdev_key(app, keys, KEY_6, 1) && app.screen() == Screen::exit,
           "Evdev shortcut 6 exits only after leaving the editor and returning Home");
+
+    EvdevTextKeys missing((directory / "missing.map").c_str());
+    check(missing.error() && missing.update(74, 1).empty(), "Missing map is reported without a punctuation fallback");
+    for (const auto bad_lines : {"keycode 75 = invalid_name\n", "keycode 74 = minus\n",
+                                 "keycode 7000 = equal\n", "broken line\n"}) {
+        std::ofstream(vendor_map) << fixture << bad_lines;
+        EvdevTextKeys invalid(vendor_map.c_str());
+        check(invalid.error() && invalid.update(70, 1).empty() && invalid.update(KEY_W, 1).empty(),
+              "An invalid vendor map cannot partially decode text");
+    }
+    std::ofstream(vendor_map) << "keycode 70 = underscore\nkeycode 71 = minus\nkeycode 74 = minus\n";
+    EvdevTextKeys wrong(vendor_map.c_str());
+    check(wrong.error() && wrong.update(74, 1).empty(), "Unexpected vendor symbol for 74 is rejected");
+    std::ofstream(vendor_map) << "keycode 70 = underscore\nkeycode 71 = minus\n";
+    EvdevTextKeys incomplete(vendor_map.c_str());
+    check(incomplete.error() && incomplete.update(74, 1).empty(), "Missing 74 cannot fall through to keypad minus");
+    App navigation({});
+    check(handle_evdev_key(navigation, missing, KEY_2, 1) &&
+          handle_evdev_key(navigation, missing, KEY_ENTER, 1) && navigation.wants_text() &&
+          !handle_evdev_key(navigation, missing, KEY_6, 1) &&
+          handle_evdev_key(navigation, missing, KEY_ESC, 1),
+          "Navigation and editor cancellation still work without a vendor map");
 }
 
 } // namespace
@@ -458,5 +502,5 @@ int main()
     inventory_limit(temp.path);
     xdg(temp.path);
     workflows(temp.path / "ui");
-    evdev_editor();
+    evdev_editor(temp.path);
 }

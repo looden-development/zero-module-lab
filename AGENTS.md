@@ -7,6 +7,10 @@
   conventions. Extend shared primitives only as needed for the screen.
 - When numeric shortcuts represent ordered menu entries, their numbering must
   follow the visual order of those entries.
+- Text-entry controls must respect the platform's native keyboard layout and
+  modifier behavior. Application-specific navigation bindings are permitted
+  outside text entry, but must never redefine native character-entry
+  combinations. This applies to every editor, including future scripting.
 - Use pragmatic architecture. Avoid excessive abstractions and premature optimization;
   keep CPU and RAM use low and the application maintainable.
 - Use focused automated tests and appropriate regression testing. Reserve extensive

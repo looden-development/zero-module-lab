@@ -256,7 +256,10 @@ int run_platform(App& app)
         return 1;
     }
     Frame frame;
-    EvdevTextKeys text_keys;
+    EvdevTextKeys text_keys(cardputer_keymap);
+    if (const auto* error = text_keys.error()) {
+        std::fprintf(stderr, "Cardputer Zero text entry disabled: %s (%s).\n", error, cardputer_keymap);
+    }
     bool sync_lost = false;
     bool changed = true;
     app.use_device_metadata();
@@ -319,7 +322,7 @@ int run_platform(App& app)
         for (std::size_t i = 0; i < static_cast<std::size_t>(bytes) / sizeof(input_event); ++i) {
             const auto& event = events[i];
             if (event.type == EV_SYN && event.code == SYN_DROPPED) {
-                text_keys = {};
+                text_keys.reset_state();
                 sync_lost = true;
             } else if (event.type == EV_SYN && event.code == SYN_REPORT) {
                 sync_lost = false;

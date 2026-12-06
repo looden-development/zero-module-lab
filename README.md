@@ -36,8 +36,9 @@ remains blocked. ZML-05 was integrated through PR #4 and post-merge CI passed.
 
 ZML-06A adds **Lab Sessions** for creating, renaming, duplicating and deleting
 saved experiment templates. Sessions do not run experiments or authorize
-hardware access. The owner reported **37/37** on the ZML-06A.1 desktop candidate.
-The revised Home shortcuts in ZML-06A.2 await targeted owner QA.
+hardware access. The owner reported **37/37** on the ZML-06A.1 desktop candidate
+and **12/12** for the ZML-06A.2 Home shortcuts. ZML-06A.3 uses native Cardputer
+Zero keyboard translation. Physical owner acceptance is pending.
 [Lab Sessions controls and persistence](docs/LAB-SESSIONS.md)
 
 ## Build and test

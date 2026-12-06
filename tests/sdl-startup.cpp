@@ -71,7 +71,7 @@ bool edit_session()
     // SDL2-compat cannot enqueue synthesized text using SDL_PushEvent.
     SDL_Event event{};
     event.type = SDL_TEXTINPUT;
-    std::snprintf(event.text.text, sizeof event.text.text, "%s", "FxZc WASD 123456-_!");
+    std::snprintf(event.text.text, sizeof event.text.text, "%s", "FxZc WASD 123456-_[!é");
     if (!zml::handle_sdl_input(app, event)) return false;
     event = {};
     event.type = SDL_KEYDOWN;

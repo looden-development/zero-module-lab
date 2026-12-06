@@ -6,6 +6,8 @@ endif()
 
 project(zero-module-lab VERSION 0.0.1 LANGUAGES CXX)
 
+include(CTest)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 set(CMAKE_CXX_EXTENSIONS NO)
@@ -14,6 +16,7 @@ add_compile_options("$<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>")
 set(cardputer OFF)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
     set(cardputer ON)
+    set(CMAKE_SKIP_RPATH TRUE)
 endif()
 
 add_library(zml-app STATIC
@@ -31,6 +34,22 @@ add_library(zml-app STATIC
 target_include_directories(zml-app PUBLIC src)
 target_compile_definitions(zml-app PUBLIC "ZML_VERSION=\"${PROJECT_VERSION}-dev\"")
 
+if(cardputer OR BUILD_TESTING)
+    if(CMAKE_CROSSCOMPILING)
+        set(ZML_ARM64_XKB_ROOT "" CACHE PATH "ARM64 libxkbcommon package prefix")
+        find_path(XKB_INCLUDE_DIR xkbcommon/xkbcommon.h PATHS "${ZML_ARM64_XKB_ROOT}/include"
+            NO_DEFAULT_PATH REQUIRED)
+        find_library(XKB_LIBRARY xkbcommon PATHS "${ZML_ARM64_XKB_ROOT}/lib/aarch64-linux-gnu"
+            NO_DEFAULT_PATH REQUIRED)
+    else()
+        find_path(XKB_INCLUDE_DIR xkbcommon/xkbcommon.h REQUIRED)
+        find_library(XKB_LIBRARY xkbcommon REQUIRED)
+    endif()
+    target_sources(zml-app PRIVATE src/evdev-keymap.cpp)
+    target_include_directories(zml-app PRIVATE "${XKB_INCLUDE_DIR}")
+    target_link_libraries(zml-app PRIVATE "${XKB_LIBRARY}")
+endif()
+
 if(cardputer)
     find_package(Threads REQUIRED)
     target_sources(zml-app PRIVATE src/platform-cardputer.cpp src/bus-metadata.cpp)
@@ -47,7 +66,6 @@ target_link_options(zero-module-lab PRIVATE
     "$<$<AND:$<PLATFORM_ID:Linux>,$<CXX_COMPILER_ID:GNU,Clang>>:LINKER:--as-needed>"
 )
 
-include(CTest)
 if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR))
     function(add_cli_test name status stdout_pattern stderr_pattern)
         add_test(NAME "cli.${name}" COMMAND "${CMAKE_COMMAND}"

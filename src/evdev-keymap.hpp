@@ -2,7 +2,12 @@
 
 #include "app.hpp"
 
+#include <array>
+#include <cstdint>
 #include <linux/input-event-codes.h>
+#include <string_view>
+
+struct xkb_state;
 
 namespace zml {
 
@@ -26,48 +31,29 @@ inline Key map_evdev_key(unsigned code)
     }
 }
 
-// Keycodes follow the vendor Cardputer Zero v5 base and Sym layers, not a desktop layout.
+inline constexpr char cardputer_keymap[] = "/usr/share/keymaps/tca8418_keypad_m5stack_keymap.map";
+
+// The driver selects the layer. The vendor map and XKB translate its evdev events.
 class EvdevTextKeys {
 public:
-    char update(unsigned code, int value)
-    {
-        const bool down = value != 0;
-        switch (code) {
-        case KEY_LEFTSHIFT: left_shift_ = down; return 0;
-        case KEY_RIGHTSHIFT: right_shift_ = down; return 0;
-        case KEY_LEFTCTRL: case KEY_RIGHTCTRL: control_ = down; return 0;
-        case KEY_LEFTALT: case KEY_RIGHTALT: alt_ = down; return 0;
-        default: break;
-        }
-        if (!down || control_ || alt_) return 0;
-        const bool shift = left_shift_ || right_shift_;
-        if (code == KEY_SPACE) return shift ? '_' : ' ';
-        if (code == KEY_KPMINUS) return '-'; // Sym+U on the built-in keyboard.
-        if (code == KEY_MINUS) return shift ? '_' : '-';
-        if (code >= KEY_1 && code <= KEY_0) return shift ? 0 : "1234567890"[code - KEY_1];
-        char letter = 0;
-        if (code >= KEY_Q && code <= KEY_P) letter = "qwertyuiop"[code - KEY_Q];
-        if (code >= KEY_A && code <= KEY_L) letter = "asdfghjkl"[code - KEY_A];
-        if (code >= KEY_Z && code <= KEY_M) letter = "zxcvbnm"[code - KEY_Z];
-        return letter && shift ? static_cast<char>(letter - 'a' + 'A') : letter;
-    }
+    EvdevTextKeys() = default; // Navigation only.
+    explicit EvdevTextKeys(const char* map_path);
+    ~EvdevTextKeys();
+    EvdevTextKeys(const EvdevTextKeys&) = delete;
+    EvdevTextKeys& operator=(const EvdevTextKeys&) = delete;
+
+    const char* error() const { return error_; }
+    void reset_state();
+    // The returned UTF-8 is valid until the next event.
+    std::string_view update(unsigned code, int value);
 
 private:
-    bool left_shift_ = false;
-    bool right_shift_ = false;
-    bool control_ = false;
-    bool alt_ = false;
+    std::array<std::uint32_t, KEY_CNT> symbols_{};
+    xkb_state* state_ = nullptr;
+    const char* error_ = nullptr;
+    char text_[8]{};
 };
 
-inline bool handle_evdev_key(App& app, EvdevTextKeys& text_keys, unsigned code, int value)
-{
-    const auto character = text_keys.update(code, value);
-    const auto key = map_evdev_key(code);
-    if (app.wants_text()) {
-        if (character) return app.accept_text({&character, 1});
-        if (key != Key::enter && key != Key::back && key != Key::backspace) return false;
-    }
-    return (value == 1 || (value == 2 && app.repeats(key))) && app.dispatch(key);
-}
+bool handle_evdev_key(App& app, EvdevTextKeys& text_keys, unsigned code, int value);
 
 } // namespace zml

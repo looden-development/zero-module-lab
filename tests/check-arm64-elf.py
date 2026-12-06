@@ -34,10 +34,11 @@ def main(binary):
         },
         "libgcc_s.so.1": {"GCC_3.0"},
         "libstdc++.so.6": {
-            "CXXABI_1.3", "CXXABI_1.3.9", "GLIBCXX_3.4", "GLIBCXX_3.4.11",
+            "CXXABI_1.3", "CXXABI_1.3.9", "GLIBCXX_3.4", "GLIBCXX_3.4.9", "GLIBCXX_3.4.11",
             "GLIBCXX_3.4.19", "GLIBCXX_3.4.20", "GLIBCXX_3.4.21", "GLIBCXX_3.4.22",
             "GLIBCXX_3.4.26", "GLIBCXX_3.4.29",
         },
+        "libxkbcommon.so.0": {"V_0.5.0"},
     }
     needed = set(re.findall(r"\(NEEDED\).*\[(.*?)\]", metadata))
     require(needed == allowed.keys(), f"Unexpected dynamic dependencies: {sorted(needed)}")

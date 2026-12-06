@@ -6,9 +6,10 @@ Use CMake 3.20 or newer, GNU Make, a C++17 compiler and SDL2 development
 files (version 2.0.5 or later). Configure and build each mode in its own
 directory.
 
-The native CI jobs install Ubuntu's `libsdl2-dev` and its dependencies with
-APT on the GitHub-hosted runner. They log the installed version and use
-CMake's standard SDL2 package discovery.
+The native CI jobs install Ubuntu's `libsdl2-dev`, `libxkbcommon-dev` and
+`xkb-data` with APT on the GitHub-hosted runner and log the versions.
+The last two are used by the Cardputer Zero input regression tests. The
+desktop application still takes text directly from SDL2.
 
 ```sh
 cmake -S . -B build/zml-03/debug -DCMAKE_BUILD_TYPE=Debug
@@ -79,18 +80,20 @@ file atomically. Confirming the current saved choice skips the write.
 ## Cardputer Zero ARM64 Release
 
 Run on Linux x86-64 with CMake, Make, curl, tar with xz support, sha256sum and
-GNU readelf. The download script verifies the Arm archive against a pinned
-SHA-256 before extraction. It writes under the specified build directory and
-requires no system package installation.
+GNU binutils. The download scripts verify the Arm archive and Debian ARM64
+libxkbcommon packages against pinned SHA-256 sums before extraction. They
+write under the specified build directories without installing system packages.
 
 ```sh
 sh cmake/fetch-arm-toolchain.sh build/toolchains
+sh cmake/fetch-arm-xkbcommon.sh build/arm64-xkb
 export PATH="$PWD/build/toolchains/arm-gnu-toolchain-14.3.rel1-x86_64-aarch64-none-linux-gnu/bin:$PATH"
-cmake -S . -B build/zml-03/arm64 -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake
-cmake --build build/zml-03/arm64 --parallel
-python3 tests/check-arm64-elf.py build/zml-03/arm64/zero-module-lab
-wc -c build/zml-03/arm64/zero-module-lab
+cmake -S . -B build/arm64 -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake \
+  -DZML_ARM64_XKB_ROOT="$PWD/build/arm64-xkb/usr"
+cmake --build build/arm64 --parallel
+python3 tests/check-arm64-elf.py build/arm64/zero-module-lab
+wc -c build/arm64/zero-module-lab
 ```
 
 CMake uses Arm GNU Toolchain **14.3.Rel1** (build arm-14.174, GCC
@@ -98,7 +101,9 @@ CMake uses Arm GNU Toolchain **14.3.Rel1** (build arm-14.174, GCC
 sysroot with **glibc 2.40**. The build targets the Cortex-A53 with
 `-mcpu=cortex-a53` and uses C++17, which also matches the vendor template's
 language level. The ARM64 application links dynamically against the standard
-GNU/Linux runtime. [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
+GNU/Linux runtime and libxkbcommon. The reference Cardputer Zero image
+already includes `libxkbcommon.so.0` and the XKB evdev layout data.
+[Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
 [Arm archive checksum](https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/arm-gnu-toolchain-14.3.rel1-x86_64-aarch64-none-linux-gnu.tar.xz.sha256asc)
 
 To check reproducibility, repeat the ARM64 commands with a fresh build directory
@@ -307,9 +312,10 @@ Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
 The project owner reported desktop HUMAN QA **PASS (37/37)** for
 ZML-06A.1 commit `26f0a1d9f59fb0290c446fc75bb7484ccc57d1e5` (PR #5).
-This result applies to that build. The owner requested sequential Home
-shortcuts afterward. The revised ZML-06A.2 mappings await targeted owner
-QA and no Cardputer Zero acceptance is claimed here.
+The owner reported a separate **PASS (12/12)** for the sequential Home
+shortcuts on ZML-06A.2 commit `ea4feddb96e66f405e150c025b3f6a5838e8a420`.
+These results apply to the tested builds. ZML-06AH uses ZML-06A.3 and
+Cardputer Zero physical acceptance is pending.
 [Lab Sessions owner checks](LAB-SESSIONS.md#safety-and-owner-acceptance)
 
 ## ZML-05 owner acceptance
@@ -569,6 +575,11 @@ the image and the extracted partition.
     debugfs -R "dump /usr/lib/aarch64-linux-gnu/$lib runtime/usr/lib/aarch64-linux-gnu/$lib" rootfs.ext4
     test -s "runtime/usr/lib/aarch64-linux-gnu/$lib"
   done
+  # For this image the libxkbcommon.so.0 link points to libxkbcommon.so.0.13.1.
+  debugfs -R 'dump /usr/lib/aarch64-linux-gnu/libxkbcommon.so.0.13.1 runtime/usr/lib/aarch64-linux-gnu/libxkbcommon.so.0' rootfs.ext4
+  test -s runtime/usr/lib/aarch64-linux-gnu/libxkbcommon.so.0
+  debugfs -R 'rdump /usr/share/X11/xkb runtime' rootfs.ext4
+  test -s runtime/xkb/rules/evdev
   ln -s usr/lib runtime/lib
   ln -s aarch64-linux-gnu/ld-linux-aarch64.so.1 runtime/usr/lib/ld-linux-aarch64.so.1
   ln -s libstdc++.so.6.0.33 runtime/usr/lib/aarch64-linux-gnu/libstdc++.so.6
@@ -577,13 +588,15 @@ the image and the extracted partition.
 # Use the same toolchain PATH as for the ARM64 Release build.
 runtime="$PWD/build/vendor/runtime/usr/lib/aarch64-linux-gnu"
 loader="$PWD/build/vendor/vendor-ld-linux-aarch64.so.1"
+export XKB_CONFIG_ROOT="$PWD/build/vendor/runtime/xkb"
 install -m 755 "$runtime/ld-linux-aarch64.so.1" "$loader"
 cmake -S . -B build/arm64-emu -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cardputer-zero-arm64.cmake \
+  -DZML_ARM64_XKB_ROOT="$PWD/build/arm64-xkb/usr" \
   "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-cpu;cortex-a53;-L;/;$loader;--library-path;$runtime"
 cmake --build build/arm64-emu --parallel
 ctest --test-dir build/arm64-emu --output-on-failure --no-tests=error
-cmp build/zml-03/arm64/zero-module-lab build/arm64-emu/zero-module-lab
+cmp build/arm64/zero-module-lab build/arm64-emu/zero-module-lab
 ```
 
 These emulated userspace tests use the loader and libc from the selected image.
@@ -602,6 +615,10 @@ ZML-06A retains the same interpreter and direct libraries. User-local session
 storage adds `GLIBC_2.25` for `getrandom` and `GLIBC_2.28` for
 `renameat2`. The reference vendor runtime supplies both versions. The native
 and QEMU session tests use temporary directories, not owner data or hardware.
+ZML-06A.3 additionally links `libxkbcommon.so.0` (`V_0.5.0`) and requires
+`GLIBCXX_3.4.9` for reading the vendor map. The ELF checks cover these version
+requirements. The QEMU input tests use the reference image's ARM64 XKB library
+and layout data with synthetic evdev events.
 
 ## ZML-02H physical acceptance
 
