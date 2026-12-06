@@ -65,7 +65,7 @@ the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
 In **Lab Sessions**, Enter opens a template or edits its name. During text
 entry, letters and digits type instead of navigating. Backspace edits and
 Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
-keyboard modifiers, storage, and the proposed owner acceptance checks.
+keyboard modifiers, storage and the scope of owner acceptance.
 
 Appearance applies as soon as a setting changes. Enter saves the current
 preview and the screen reports whether it succeeded. If a save fails, the
@@ -308,15 +308,112 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
-## ZML-06AV desktop acceptance
+## ZML-06A owner acceptance
+
+**ZML-06A — ACCEPTED / READY FOR OWNER MERGE / ACTIVE HARDWARE ACCESS BLOCKED**
+
+Acceptance applies to the candidates below. The final acceptance and QA policy
+update changes documentation only. [PR #5](https://github.com/looden-development/zero-module-lab/pull/5)
+
+### ZML-06AV desktop acceptance
 
 The project owner reported desktop HUMAN QA **PASS (37/37)** for
-ZML-06A.1 commit `26f0a1d9f59fb0290c446fc75bb7484ccc57d1e5` (PR #5).
-The owner reported a separate **PASS (12/12)** for the sequential Home
-shortcuts on ZML-06A.2 commit `ea4feddb96e66f405e150c025b3f6a5838e8a420`.
-These results apply to the tested builds. ZML-06AH uses ZML-06A.3 and
-Cardputer Zero physical acceptance is pending.
-[Lab Sessions owner checks](LAB-SESSIONS.md#safety-and-owner-acceptance)
+ZML-06A.1 commit `26f0a1d9f59fb0290c446fc75bb7484ccc57d1e5`.
+The separate ZML-06AV.2 check of sequential Home shortcuts passed **12/12**
+on ZML-06A.2 commit `ea4feddb96e66f405e150c025b3f6a5838e8a420`.
+Neither desktop result was obtained on the final physical candidate.
+
+### ZML-06AH Cardputer Zero owner acceptance
+
+On 2026-12-06, the project owner reported **PASS (49/49)** on the
+ZML-06A.3 candidate. Lab Sessions Foundation is **Hardware Verified**
+for the tested Cardputer Zero configuration and workflows.
+
+| Field | Accepted artifact |
+| --- | --- |
+| Commit | `af9ec169ad5de0b478a8d5ef9d030a103d9f2063` |
+| Build | Cardputer Zero ARM64 Release |
+| Size | 375,616 bytes |
+| SHA-256 | `25344b844f885d254bd2bff27b16e8fedf0364746669b18f3c72f53030b012a1` |
+
+| Physical acceptance group | Owner result |
+| --- | ---: |
+| Home and navigation | 5/5 PASS |
+| Native text input | 17/17 PASS |
+| Lab Sessions and storage | 15/15 PASS |
+| Appearance, regression and application exit | 12/12 PASS |
+
+Native Shift behavior, native punctuation, text-entry isolation and
+navigation passed. MED-02 is **Closed / Human Verified** within this
+configuration. On private tmpfs, sessions reopened after an application
+restart. Unavailable storage reported an error and retained the unsaved
+draft. Returning from the failure mode left the original isolated session
+library intact.
+
+This is not verification of SD-card persistence, power-loss durability,
+live external module detection, electrical compatibility, session execution
+or active peripheral communication. Physical access restrictions are
+unchanged. [Lab Sessions verification scope](LAB-SESSIONS.md#safety-and-owner-acceptance)
+
+Separately, independent review passed. Implementation validation on
+ZML-06A.3 passed native Debug and Release CTest (9/9 each), ARM64 cross-build
+and ELF checks, and ARM64 QEMU CTest (8/8). The three required CI checks
+passed on both [push](https://github.com/looden-development/zero-module-lab/actions/runs/47655225389)
+and [PR](https://github.com/looden-development/zero-module-lab/actions/runs/47655229343)
+for that code candidate.
+
+### ZML-06AH runtime baseline
+
+These are owner measurements from ZML PID `2951` on the accepted candidate.
+Runtime performance was accepted within the measured scope.
+
+| State | RSS (KiB) | PSS (KiB) |
+| --- | ---: | ---: |
+| Home cold | 4620 | 2376 |
+| Sessions empty | 4684 | 3050 |
+| Sessions 10 | 4692 | 3051 |
+| Sessions churn | 4692 | 3048 |
+| Home after | 4692 | 3058 |
+
+| State | CPU of one logical CPU | Duration | CPU ticks |
+| --- | ---: | ---: | ---: |
+| Home idle | 0.033% | 30.05 s | 1 |
+| Editor idle | 0.333% | 30.04 s | 10 |
+| Sessions idle | 0.033% | 30.01 s | 1 |
+
+Cold Home PSS was 537 KiB higher (about 29.2%) than the
+[ZML-05 cold Home reference](#cardputer-zero-diagnostics-runtime-baseline)
+of 1839 KiB. These snapshots do not isolate the cost of XKB, and
+shared-page accounting can affect PSS. PSS rose by 1 KiB from the empty
+list to ten saved sessions and fell by 3 KiB from ten sessions to the
+post-churn snapshot. Final observed PSS was 3058 KiB (about 2.99 MiB).
+RSS rose by 72 KiB from cold Home to the final Home snapshot. The
+`sessions-01` measurement was not supplied.
+
+No meaningful progressive memory increase was observed during the reported
+session-management workload. The measurements do not establish peak resource
+use, exact allocation costs, exhaustive absence of memory leaks or storage
+latency.
+
+### ZML-06AH local supervisor validation
+
+All nine test groups passed on the development host using substitutes for
+the target environment. These are software results, separate from ZML-06AH
+physical acceptance.
+
+1. Exact candidate verification and rejection of same-size corruption, wrong
+   size and hard links.
+2. Normal handoff, RSS/PSS and CPU monitoring, exit and service restoration.
+3. Relaunch with retained isolated configuration and session records.
+4. Unavailable storage reporting, unchanged normal and out-of-stage canary
+   data, and successful reopen afterward.
+5. Candidate interruption and supervisor HUP, INT and TERM with measurements
+   pending.
+6. Startup failure recovery and reporting of service restoration failure.
+7. Rejection of extra device holders without signaling them.
+8. Rejection of profile and failure-fixture symlinks out of staging.
+9. Cleanup guards for active stages, out-of-scope paths, nested mounts and
+   outward symlinks.
 
 ## ZML-05 owner acceptance
 

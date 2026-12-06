@@ -37,8 +37,12 @@ remains blocked. ZML-05 was integrated through PR #4 and post-merge CI passed.
 ZML-06A adds **Lab Sessions** for creating, renaming, duplicating and deleting
 saved experiment templates. Sessions do not run experiments or authorize
 hardware access. The owner reported **37/37** on the ZML-06A.1 desktop candidate
-and **12/12** for the ZML-06A.2 Home shortcuts. ZML-06A.3 uses native Cardputer
-Zero keyboard translation. Physical owner acceptance is pending.
+and **12/12** for the ZML-06A.2 Home shortcuts. ZML-06A.3 passed **49/49** in
+physical owner QA on 2026-12-06. Lab Sessions is **Hardware Verified** for the
+tested Cardputer Zero workflows, including native text input and storage
+restart and isolation on private tmpfs. ZML-06A is ready for owner merge in
+PR #5. Active peripheral access remains blocked.
+[ZML-06A acceptance and runtime baseline](docs/BUILD.md#zml-06a-owner-acceptance)
 [Lab Sessions controls and persistence](docs/LAB-SESSIONS.md)
 
 ## Build and test
@@ -119,7 +123,8 @@ access requires separate authorization.
 
 Read the mandatory [hardware safety rules](docs/HARDWARE_SAFETY.md) before any
 hardware work. See the [project plan](docs/PROJECT.md) for technical direction,
-development roles and the roadmap, and [AGENTS.md](AGENTS.md) for development rules.
+development roles and the roadmap, and [AGENTS.md](AGENTS.md) for development rules
+including [risk-based validation](AGENTS.md#risk-based-validation).
 
 ## License and independence
 

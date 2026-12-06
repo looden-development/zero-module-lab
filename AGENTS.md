@@ -13,8 +13,6 @@
   combinations. This applies to every editor, including future scripting.
 - Use pragmatic architecture. Avoid excessive abstractions and premature optimization;
   keep CPU and RAM use low and the application maintainable.
-- Use focused automated tests and appropriate regression testing. Reserve extensive
-  independent audits for high-risk changes.
 - Treat hardware safety as mandatory. Follow [docs/HARDWARE_SAFETY.md](docs/HARDWARE_SAFETY.md),
   verify official documentation and obtain authorization before physical hardware access.
 - Never infer device identity from an I2C address alone. Do not blindly scan or probe
@@ -35,3 +33,26 @@
   secrets, effective author/committer identity and applicable focused checks.
 - Keep the architecture provisional until decisions are validated. Respect the current
   milestone and task authorization; do not expand implementation scope without agreement.
+
+## Risk-based validation
+
+- Keep automated regression coverage cumulative. Run applicable automated
+  tests and required CI for implementation changes.
+- Use change-impact analysis to identify affected areas. Keep owner-operated QA
+  incremental and focused on new, modified or affected functionality. Reuse
+  previously accepted evidence for unchanged behavior when the change scope
+  justifies it.
+- Do not repeat full manual regression checklists at every milestone. Prefer
+  short, representative smoke checks for indirect regression risks. For typical
+  small milestones, aim for approximately 5–10 owner checks, or fewer where
+  sufficient. This is a guideline, not a minimum or maximum.
+- Repeat full manual verification of all six appearances only when relevant
+  shared rendering or appearance behavior changes. Repeat physical performance
+  measurements when changes could materially affect resource usage.
+- Use comprehensive integration QA at meaningful release milestones or when
+  justified by risk. Avoid additional review phases and manual acceptance gates
+  for low-risk changes unless a concrete finding warrants them.
+- Retain stricter validation for hardware safety, electrical compatibility,
+  power control, data integrity and other high-risk changes. Never waive safety
+  requirements for development speed.
+- Keep automated, desktop and physical verification claims distinct.

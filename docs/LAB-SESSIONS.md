@@ -5,7 +5,8 @@ Home with **2**, or select it just below Modules. Use **F/X** to move,
 **Enter** to open and **Esc** to go back. Home shortcuts 1–6 follow the
 visual order: Modules, Lab Sessions, Bus Diagnostics, Settings, About, Exit.
 The graphical workflows share all six ZML appearance combinations.
-Owner physical acceptance is pending.
+The project owner accepted the Lab Sessions Foundation on the tested Cardputer
+Zero configuration. [Acceptance and runtime baseline](BUILD.md#zml-06a-owner-acceptance)
 
 ## Create and edit
 
@@ -45,12 +46,14 @@ The owner reported kernel `6.18.39+rpt-rpi-v8` and an installed map with
 SHA-256 `ac70eb97e9324a17c60d238f76ff90a3efb154f6bb026650ba78ced0c5b9896c`.
 The map gives code 70 as `_`, 71 as `-` and 74 as `[`. Discovery captured
 Sym (383), Fn (389), Shift (42), Fn+Z (105, Left), and symbol events 74, 71 and
-70. The symbol-event ordering was ambiguous and full translated Shift
-behavior was not physically verified. Neither is inferred from software tests.
+70. The symbol-event ordering was ambiguous and that discovery run did not
+fully verify translated Shift behavior. The later ZML-06AH owner acceptance
+verified native Shift behavior and punctuation within its tested scope.
 
-ZML-06A.3 corrects MED-02 in software. Session name validation is unchanged
-and rejects native `[` and other unsupported characters without replacing
-them. Arrow events, including Fn-layer arrows, do not insert text.
+MED-02 is **Closed / Human Verified** on the accepted ZML-06A.3 candidate.
+Session name validation rejects native `[` and other unsupported characters
+without replacing them. Arrow events, including Fn-layer arrows, do not insert
+text.
 [SDL text input](https://wiki.libsdl.org/SDL2/SDL_TextInputEvent)
 [Vendor Cardputer Zero v5 keymap](https://github.com/m5stack/m5stack-linux-dtoverlays/blob/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/CardputerZero/cardputerzero-v5-overlay.dts)
 [Vendor userspace symbol map](https://raw.githubusercontent.com/m5stack/m5stack-linux-dtoverlays/a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4/modules/tca8418-1.0/tca8418_keypad_m5stack_keymap.map)
@@ -148,22 +151,21 @@ peripheral access stays blocked. Bus Diagnostics remains metadata only and
 ENV-II remains Experimental (mock only).
 [Hardware safety requirements](HARDWARE_SAFETY.md)
 
-For desktop and Cardputer Zero owner acceptance, use a throwaway absolute
-`XDG_DATA_HOME` and keep appearance preferences isolated independently.
-Use the ZML-06A.3 candidate for ZML-06AH. With no external modules connected
-on Cardputer Zero, use the existing [APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff).
-Verify the label and destination of each Home shortcut in visual order.
-Traverse the menu with F/X and Enter, confirm that shortcut 6 exits only from
-Home, and type `123456` into a session name without leaving the editor.
-[Desktop acceptance record](BUILD.md#zml-06av-desktop-acceptance)
+ZML-06AH passed **49/49** in physical owner QA on ZML-06A.3 on 2026-12-06.
+The tested workflows included Home navigation, native text input, session
+management, appearance, regression checks and application exit. The private
+tmpfs storage tests verified reopening after restart, error reporting for an
+unavailable path, retention of the unsaved draft and preservation of the
+original isolated library after leaving the failure mode.
+[Physical acceptance record](BUILD.md#zml-06ah-cardputer-zero-owner-acceptance)
 
-For broader acceptance, verify all six appearances, empty and long names,
-text-mode isolation, Backspace and Esc. On Cardputer Zero, use the native
-keyboard legends to type a hyphen and an underscore. Check that the native
-left bracket is rejected without substitution and Fn-layer arrows do not
-insert text. Observe and record native Shift behavior during normal acceptance.
-Create, reopen after restarting, rename, duplicate and cancel then
-confirm deletion. Confirm a duplicate leaves the original intact and a
-deliberately unavailable session path retains unsaved edits. Verify ENV-II is
-still mock-only, diagnostics is unchanged and clean exit restores APPLaunch.
-These are proposed checks, not physical results.
+The storage tests do not verify SD-card persistence or power-loss durability.
+Acceptance does not verify live external module detection, electrical
+compatibility, session execution or active peripheral communication.
+
+For future authorized acceptance, isolate `XDG_DATA_HOME` and appearance
+preferences independently. Use the existing owner-operated APPLaunch handoff
+on Cardputer Zero with external modules disconnected. Choose checks for the
+affected workflows rather than repeating the completed checklist.
+[APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff)
+[Risk-based validation](../AGENTS.md#risk-based-validation)
