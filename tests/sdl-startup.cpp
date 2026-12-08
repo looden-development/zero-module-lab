@@ -53,6 +53,30 @@ bool direct_home()
     return true;
 }
 
+bool navigate_back()
+{
+    using zml::Screen;
+    for (const auto key : {SDLK_ESCAPE, SDLK_BACKSPACE}) {
+        zml::App app({});
+        const auto send = [&](SDL_Keycode code, Uint8 repeat = 0) {
+            SDL_Event event{};
+            event.type = SDL_KEYDOWN;
+            event.key.keysym.sym = code;
+            event.key.repeat = repeat;
+            return zml::handle_sdl_input(app, event);
+        };
+        if (!send(SDLK_1) || !send(SDLK_RETURN) || app.screen() != Screen::details ||
+            !send(key) || app.screen() != Screen::catalog || send(key, 1) || send(key, 1) ||
+            app.screen() != Screen::catalog || !send(key) || app.screen() != Screen::home) return false;
+        for (std::size_t i = 1; i < zml::home_items.size(); ++i) {
+            if (!send(SDLK_DOWN)) return false;
+        }
+        if (send(key) || send(key, 1) || app.screen() != Screen::home ||
+            app.home_index() != static_cast<int>(zml::home_items.size() - 1)) return false;
+    }
+    return true;
+}
+
 bool edit_session()
 {
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
@@ -76,10 +100,15 @@ bool edit_session()
     event = {};
     event.type = SDL_KEYDOWN;
     event.key.keysym.sym = SDLK_BACKSPACE;
-    if (!zml::handle_sdl_input(app, event)) return false;
+    if (!zml::handle_sdl_input(app, event) || !app.wants_text() ||
+        app.sessions().name() != "FxZc WASD 123456-") return false;
+    event.key.repeat = 1;
+    if (!zml::handle_sdl_input(app, event) || !app.wants_text() ||
+        app.sessions().name() != "FxZc WASD 123456") return false;
+    event.key.repeat = 0;
     event.key.keysym.sym = SDLK_RETURN;
     return zml::handle_sdl_input(app, event) && app.wants_text() &&
-           app.sessions().name() == "FxZc WASD 123456-" &&
+           app.sessions().name() == "FxZc WASD 123456" &&
            app.sessions().result() == zml::SessionResult::unavailable;
 }
 
@@ -117,7 +146,7 @@ int main()
         return 1;
     }
 
-    const bool navigated = direct_home() && navigate(SDLK_f, SDLK_x, SDLK_z, SDLK_c) &&
+    const bool navigated = direct_home() && navigate_back() && navigate(SDLK_f, SDLK_x, SDLK_z, SDLK_c) &&
                            navigate(SDLK_w, SDLK_s, SDLK_a, SDLK_d) &&
                            navigate(SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT);
     const bool edited = edit_session();

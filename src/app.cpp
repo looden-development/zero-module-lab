@@ -151,6 +151,7 @@ int App::wait_ms(EnvTime now) const
 
 bool App::dispatch(Key key, EnvTime now)
 {
+    if (key == Key::backspace && !wants_text()) key = Key::back;
     if (screen_ == Screen::exit) {
         return false;
     }

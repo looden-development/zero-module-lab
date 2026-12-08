@@ -299,7 +299,7 @@ void draw_setup(Canvas& c, const SessionView& view)
     c.fit(12, 132, 296, view.notice().empty() ? "Offline plans only. No execution." : view.notice(),
           view.notice().empty() ? c.theme.muted : view.published() ? c.theme.warning : c.theme.error);
     c.footer(view.published() ? "Enter  Retry sync     Esc  Reload" :
-             "F/X  Select    Enter  Open    Esc  Back");
+             "F/X Move  Enter Open  Esc/Backspace Back");
 }
 
 void draw_instance(Canvas& c, const SessionView& view)
@@ -345,7 +345,7 @@ void draw_setup_confirmation(Canvas& c, const SessionView& view)
     session_row(c, 91, remove ? "Cancel" : "Keep editing", view.action() == 0);
     session_row(c, 112, children ? "Remove and unassign" : remove ? "Remove module" : "Discard changes",
                 view.action() == 1);
-    c.footer("F/X  Select    Enter  Confirm    Esc  Back");
+    c.footer("F/X Move  Enter Confirm  Esc/Backspace Back");
 }
 
 void draw_sessions(Canvas& c, const SessionView& view)
@@ -413,8 +413,8 @@ void draw_sessions(Canvas& c, const SessionView& view)
         c.fit(12, 130, 296, view.notice().empty() ? "No leading or trailing spaces." : view.notice(),
               view.notice().empty() ? c.theme.muted : c.theme.error);
         c.footer(view.published() ? "Enter  Retry sync     Esc  Reload" :
-                 view.edit() == SessionEdit::duplicate ? "Enter  Duplicate     Esc  Cancel" :
-                 "Enter  Save     Esc  Cancel");
+                 view.edit() == SessionEdit::duplicate ? "Enter Duplicate  Backspace Del  Esc Cancel" :
+                 "Enter Save  Backspace Delete  Esc Cancel");
         break;
     }
     case SessionPage::delete_confirm:
@@ -456,7 +456,7 @@ void draw_catalog(Canvas& c, const App& app)
     c.right(309, 28, counter, c.theme.muted);
 
     draw_module_rows(c, app.module_index(), app.first_module(), true);
-    c.footer("F/X  Scroll     Enter  Details     Esc  Back");
+    c.footer("F/X Scroll  Enter Open  Esc/Backspace Back");
 }
 
 void draw_details(Canvas& c, const Module& module, EnvRoute chosen)
@@ -898,7 +898,7 @@ void draw_about(Canvas& c)
     c.text(20, 88, "github.com/looden-development/", c.theme.muted);
     c.text(20, 103, "zero-module-lab", c.theme.accent);
     c.text(12, 130, "Independent community project.", c.theme.muted);
-    c.footer("Esc  Home");
+    c.footer("Esc/Backspace  Home");
 }
 
 } // namespace

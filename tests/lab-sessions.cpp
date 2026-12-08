@@ -463,9 +463,23 @@ void evdev_editor(const fs::path& directory)
         check(!handle_evdev_key(app, keys, code, 1) && app.wants_text(), "Reject non-text or unsupported input");
     }
     check(app.sessions().name() == "123456fxzcwasd_-", "Unsupported input does not change the draft");
+    check(handle_evdev_key(app, keys, KEY_BACKSPACE, 1) && app.wants_text() &&
+          app.sessions().name() == "123456fxzcwasd_" &&
+          handle_evdev_key(app, keys, KEY_BACKSPACE, 2) && app.wants_text() &&
+          app.sessions().name() == "123456fxzcwasd" &&
+          !handle_evdev_key(app, keys, KEY_BACKSPACE, 0), "Evdev Backspace deletes and repeats only as text editing");
     check(handle_evdev_key(app, keys, KEY_ESC, 1) && handle_evdev_key(app, keys, KEY_ESC, 1) &&
+          app.screen() == Screen::home && !handle_evdev_key(app, keys, KEY_BACKSPACE, 1) &&
           handle_evdev_key(app, keys, KEY_6, 1) && app.screen() == Screen::exit,
           "Evdev shortcut 6 exits only after leaving the editor and returning Home");
+
+    App backspace({});
+    check(handle_evdev_key(backspace, keys, KEY_1, 1) && handle_evdev_key(backspace, keys, KEY_ENTER, 1) &&
+          backspace.screen() == Screen::details && handle_evdev_key(backspace, keys, KEY_BACKSPACE, 1) &&
+          backspace.screen() == Screen::catalog && !handle_evdev_key(backspace, keys, KEY_BACKSPACE, 2) &&
+          !handle_evdev_key(backspace, keys, KEY_BACKSPACE, 0) && backspace.screen() == Screen::catalog &&
+          handle_evdev_key(backspace, keys, KEY_BACKSPACE, 1) && backspace.screen() == Screen::home,
+          "Evdev Backspace moves back once per press, not on repeat or release");
 
     EvdevTextKeys missing((directory / "missing.map").c_str());
     check(missing.error() && missing.update(74, 1).empty(), "Missing map is reported without a punctuation fallback");
@@ -535,6 +549,32 @@ void setup_save(App& app)
 {
     setup_focus(app, static_cast<int>(app.sessions().setup().instances.size()) + 1);
     press(app, {Key::enter});
+}
+
+void builder_back_navigation(const fs::path& directory)
+{
+    const LabSession original{id('a'), "Back navigation", {}};
+    check(SessionStore(directory).create(original) == SessionResult::ok, "Seed a template for back navigation");
+    for (const auto key : {Key::back, Key::backspace}) {
+        App app({}, directory);
+        open_builder(app);
+        add_module(app, 0);
+        const auto draft = app.sessions().setup().instances;
+        edit_module(app, 1, InstanceField::remove);
+        press(app, {Key::enter, Key::down});
+        check(app.sessions().page() == SessionPage::remove_instance_confirm && app.sessions().action() == 1,
+              "Focus destructive removal option");
+        press(app, {key});
+        check(app.sessions().page() == SessionPage::instance_editor && app.sessions().setup().instances == draft,
+              "Esc and Backspace cancel removal without modifying the draft");
+        press(app, {key, key});
+        check(app.sessions().page() == SessionPage::discard_setup_confirm && app.sessions().action() == 0,
+              "Esc and Backspace ask before leaving a dirty setup and default to keep editing");
+        press(app, {Key::down, key});
+        check(app.sessions().page() == SessionPage::setup && app.sessions().setup_dirty() &&
+              app.sessions().setup().instances == draft, "Back from the discard dialog preserves the draft");
+        check_reopen(directory, original);
+    }
 }
 
 void builder(const fs::path& directory)
@@ -757,6 +797,7 @@ int main()
     workflows(temp.path / "ui");
     evdev_editor(temp.path);
     builder(temp.path / "builder");
+    builder_back_navigation(temp.path / "builder-back");
     builder_limits_and_opaque(temp.path / "builder-opaque");
     builder_save_failures(temp.path / "builder-storage");
 }

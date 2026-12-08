@@ -2,7 +2,8 @@
 
 Lab Sessions manages named, reusable session templates. Open **Lab Sessions** on
 Home with **2**, or select it just below Modules. Use **F/X** to move,
-**Enter** to open and **Esc** to go back. Home shortcuts 1–6 follow the
+**Enter** to open and **Esc** or **Backspace** to go back outside text entry.
+Home shortcuts 1–6 follow the
 visual order: Modules, Lab Sessions, Bus Diagnostics, Settings, About, Exit.
 The graphical workflows share all six ZML appearance combinations.
 The project owner accepted the Lab Sessions Foundation on the tested Cardputer
@@ -74,7 +75,8 @@ In the instance editor, use **F/X** to choose a field and **Z/C** to change
 its value. Choose **Remove module** with Enter and confirm explicitly.
 Removing a parent reassigns its direct children to **Unassigned** after
 confirmation. It does not remove children or rewrite their settings.
-Cancel is the default. Esc backs out of the editor or picker to the draft.
+Cancel is the default. Esc or Backspace backs out of the module editor or
+picker to the draft.
 Leaving a modified draft prompts for **Keep editing** or **Discard changes**.
 Only **Save session** publishes the setup. There is no autosave.
 
@@ -236,9 +238,10 @@ affected workflows rather than repeating the completed checklist.
 
 ## ZML-06B owner QA
 
-The builder has not had physical owner acceptance yet. Use an isolated
-profile on Cardputer Zero with external modules disconnected. These checks
-target the new editor and do not repeat ZML-06AH.
+The owner reported **ZML-06BH PASS (8/8)** on candidate
+`6f17f819a79e6058b93811649f0a16350a003db3`. The checklist used an isolated
+profile on Cardputer Zero with external modules disconnected. It covered the
+builder, not active peripheral access or session execution.
 
 1. Open a saved template, add modules from the picker and confirm removing
    an ordinary instance. Check the count.
@@ -253,3 +256,15 @@ target the new editor and do not repeat ZML-06AH.
    discard to confirm only the saved state reopens.
 8. Check readability, focus and F/X/Z/C, Enter and Esc on the new screens.
    As a smoke check, confirm Rename still opens the native name editor.
+
+## ZML-06B.1 owner QA
+
+Only the Backspace alias needs targeted owner QA. Keep external modules
+disconnected and use a disposable profile. The ZML-06BH result stands for
+the previously tested builder behavior.
+
+1. Press Backspace on a non-text screen and verify it goes back like Esc.
+2. In the name editor, type a name and verify Backspace deletes a character
+   without leaving the editor.
+3. Change a setup, then press Backspace to leave the dirty builder. Verify
+   the discard confirmation appears and Backspace in the dialog keeps the draft.

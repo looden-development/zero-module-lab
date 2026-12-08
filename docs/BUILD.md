@@ -48,11 +48,14 @@ editor and confirmations. See the [ENV-II implementation record](ENV-II.md) and
 | F/X (alternatives W/S or Up/Down) | Move the selection up/down or scroll the catalog |
 | Z/C (alternatives A/D or Left/Right) | Change the focused setting left/right |
 | Enter | Open the selection or save the appearance preview |
-| Esc | Back. In Settings, discard changes made since the last save |
+| Esc or Backspace (outside text entry) | Back. In Settings, discard changes made since the last save |
 | 1–6 | Open Modules, Lab Sessions, Bus Diagnostics, Settings, About or Exit in visual Home order |
 
 The primary letter bindings match Zero Performance Manager (ZPM) and work
 without Fn in SDL2 and evdev.
+
+Holding Backspace does not repeat navigation. On Home, both Esc and Backspace
+leave the screen unchanged. Use **6** or choose **Exit** to quit.
 
 In **Modules → Unit ENV-II**, choose **Mock demo**. Enter starts, pauses or
 resumes the demo. Z/C changes the graphed metric and Esc ends the session.
@@ -63,8 +66,8 @@ it and Esc goes back. The desktop and headless GUI use a labelled mock. See
 the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
 
 In **Lab Sessions**, Enter opens a template or edits its name. During text
-entry, letters and digits type instead of navigating. Backspace edits and
-Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
+entry, letters and digits type instead of navigating. Backspace deletes
+characters and Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
 keyboard modifiers, storage and the scope of owner acceptance.
 
 Appearance applies as soon as a setting changes. Enter saves the current
