@@ -132,6 +132,18 @@ module types and configuration versions remain opaque and are not overwritten.
 The plan does not configure standalone mocks or any physical output.
 [Module mock scope and owner checklist](MODULE-MOCKS.md)
 
+### Expansion plans (ZML-07CD)
+
+The builder stores one version 1 plan per independently saved instance.
+`mask=hh` for PaHub uses two lowercase hex digits `00`–`3f` for CH0–CH5.
+`io=` takes `input`, `output`, `adc`, `servo`, `rgb` or `pwm` as a uniform
+EXT.IO2 mode plan. `light=` takes `torch` or `flash`. `bw=` takes `125`,
+`250` or `500` in kHz for Cap LoRa-1262. An empty payload means zero mask
+for PaHub and no plan for the other three types. Unknown versions and
+unsupported payloads remain opaque. These values never activate channels or
+outputs and are not read by standalone mocks or executed by sessions.
+[Expansion mock scope and checklist](MODULE-MOCKS-07CD.md)
+
 ## Version 1 record
 
 The file is `<session-id>.zml`. Session and instance IDs are randomly
@@ -140,9 +152,9 @@ characters. Module type IDs, such as `m5stack.env-ii` and
 `m5stack.pahub-2-1`, are explicit stable strings independent of catalog
 order, display name and driver status. Multiple instances may reference the
 same type. An instance has its own ID, a required/optional flag, a planned
-route and a versioned configuration payload. Only the documented ENV-II graph
-and LED preset payloads are editable. Other payloads are opaque to the builder.
-None is applied to a driver.
+route and a versioned configuration payload. Only the documented ENV-II graph,
+LED preset and expansion plan payloads are editable. Other payloads are
+opaque to the builder. None is applied to a driver.
 
 The LF-delimited file contains the exact header `ZML-SESSION 1`, session ID,
 name and decimal instance count on separate lines, then one space-delimited

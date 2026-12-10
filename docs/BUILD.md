@@ -39,7 +39,8 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
 appearance combinations, including the builder, module picker, instance
 editor and confirmations. ZML-07AB also captures the six module mock screens
-and an offline LED plan in each appearance. See the [ENV-II implementation record](ENV-II.md) and
+and an offline LED plan in each appearance. ZML-07CD adds captures of the
+remaining five mock screens, including the Cap LoRa-1262 radio and GNSS views. See the [ENV-II implementation record](ENV-II.md) and
 [Lab Sessions controls and persistence](LAB-SESSIONS.md).
 
 ### Keyboard and appearance
@@ -314,7 +315,11 @@ Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
 ## ZML-07AB owner acceptance
 
-**ZML-07AB — ACCEPTED / READY FOR OWNER MERGE / ACTIVE HARDWARE ACCESS BLOCKED**
+**ZML-07AB — ACCEPTED / INTEGRATED / ACTIVE HARDWARE ACCESS BLOCKED**
+
+PR #7 was merged by the owner at `68d9eccf554122354fa5a36131c4c334bf3037c7`.
+All three post-merge jobs passed.
+[Post-merge CI](https://github.com/looden-development/zero-module-lab/actions/runs/48610381977)
 
 On 2026-12-10 the owner reported **9/9 PASS** for the mock GUI on physical
 Cardputer Zero hardware. The separate targeted Backspace regression was

@@ -521,6 +521,9 @@ void builder_appearance(const fs::path& config, const fs::path& screenshots, con
     keys({Key::back, Key::back, Key::down, Key::down, Key::down, Key::enter,
           Key::down, Key::down, Key::down, Key::right});
     capture(SessionPage::instance_editor, "led-plan");
+    keys({Key::back, Key::up, Key::up, Key::up, Key::enter,
+          Key::down, Key::down, Key::down, Key::left});
+    capture(SessionPage::instance_editor, "mask-plan");
 }
 
 void appearances(const fs::path& config, const fs::path& screenshots)

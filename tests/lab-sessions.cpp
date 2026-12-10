@@ -716,6 +716,53 @@ void builder_led_plans(const fs::path& directory)
     check_reopen(directory, expected);
 }
 
+void builder_expansion_plans(const fs::path& directory)
+{
+    const LabSession original{id('a'), "Expansion plans", {
+        {id('b'), "m5stack.pahub-2-1", {}, true, {}},
+        {id('c'), "m5stack.pahub-2-1", {}, true, {}},
+        {id('d'), "m5stack.ext-io2", {}, true, {}},
+        {id('e'), "m5stack.flashlight-aw3641", {}, true, {}},
+        {id('f'), "m5stack.lora-1262", {}, true, {}},
+        {id('1'), "m5stack.pahub-2-1", {}, true, {1, "mask=40"}},
+        {id('2'), "m5stack.ext-io2", {}, true, {2, "io=input"}},
+        {id('3'), "m5stack.lora-1262", {}, true, {1, "bw=999"}},
+        {id('4'), "third-party.expansion", {}, true, {1, "light=flash"}},
+        {id('5'), "m5stack.infrared", {}, true, {}},
+    }};
+    check(SessionStore(directory).create(original) == SessionResult::ok, "Seed expansion configuration fixtures");
+    constexpr std::array<std::string_view, 5> payloads{"mask=3f", "mask=01", "io=input", "light=flash", "bw=125"};
+    auto expected = original;
+    App app({}, directory);
+    open_builder(app);
+    for (unsigned i = 0; i < payloads.size(); ++i) {
+        edit_module(app, i + 1, InstanceField::setting);
+        const auto plan = instance_expansion_plan(app.sessions().instance());
+        check(plan && plan->value == (i < 2 ? "0x00" : "No plan"), "Read canonical default expansion plans");
+        press(app, {i == 0 || i == 3 ? Key::left : Key::right});
+        expected.instances[i].configuration.data = payloads[i];
+        press(app, {Key::back});
+    }
+    for (unsigned i = payloads.size(); i < original.instances.size(); ++i) {
+        edit_module(app, i + 1, InstanceField::setting);
+        check(!instance_expansion_plan(app.sessions().instance()) && !app.dispatch(Key::right),
+              "Invalid mask, unknown version or payload, and unsupported types stay opaque");
+        press(app, {Key::back});
+    }
+    check_reopen(directory, original);
+    setup_save(app);
+    check_reopen(directory, expected);
+    App reopened({}, directory);
+    open_builder(reopened);
+    edit_module(reopened, 1, InstanceField::setting);
+    check(instance_expansion_plan(reopened.sessions().instance())->value == "0x3f" && !reopened.unit_mock(),
+          "Reopened mask remains offline and distinct from other instance");
+    press(reopened, {Key::right, Key::back});
+    setup_save(reopened);
+    expected.instances[0].configuration.data.clear();
+    check_reopen(directory, expected);
+}
+
 void builder_limits_and_opaque(const fs::path& directory)
 {
     const LabSession original{id('a'), "Imported v1 setup", {
@@ -842,6 +889,7 @@ int main()
     builder(temp.path / "builder");
     builder_back_navigation(temp.path / "builder-back");
     builder_led_plans(temp.path / "builder-led-plans");
+    builder_expansion_plans(temp.path / "builder-expansion-plans");
     builder_limits_and_opaque(temp.path / "builder-opaque");
     builder_save_failures(temp.path / "builder-storage");
 }

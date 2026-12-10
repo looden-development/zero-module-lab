@@ -54,10 +54,14 @@ results were obtained on different candidates. PR #6 was integrated into
 
 ZML-07AB adds interactive mock diagnostics for Joystick2, Scroll, Step16,
 ByteButton, Dual Button and RGB. The owner reported **9/9 PASS** for the
-mock GUI on Cardputer Zero, with APPLaunch restoration also passing. All
-seven implemented modules remain **Experimental (mock only)**. Active
+mock GUI on Cardputer Zero, with APPLaunch restoration also passing. The
+previously accepted modules remain **Experimental (mock only)**. Active
 hardware access remains blocked.
 [Owner acceptance and official sources](docs/MODULE-MOCKS.md#cardputer-zero-owner-acceptance)
+
+ZML-07CD completes mock coverage with PaHub v2.1, EXT.IO2, FlashLight, Unit IR
+and Cap LoRa-1262. All twelve modules are **Experimental (mock only)**.
+[Variants, simulator limits and owner checklist](docs/MODULE-MOCKS-07CD.md)
 
 ## Build and test
 
@@ -113,15 +117,15 @@ compatibility list**. Functionality below describes intent, not verified capabil
 | M5Stack Unit Scroll | Encoder, button and RGB | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit Step16 | Rotary position and display | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit ByteButton | Buttons and RGB LEDs | Experimental (mock only, live hardware blocked) |
-| M5Stack Unit PaHub v2.1 | I2C channel management | Planned |
-| M5Stack Unit EXT.IO2 | GPIO, ADC and PWM | Planned |
+| M5Stack Unit PaHub v2.1 | I2C channel management | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit EXT.IO2 | GPIO, ADC and PWM | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit Dual Button | Digital input testing | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit RGB | RGB LED control | Experimental (mock only, live hardware blocked) |
-| M5Stack Unit FlashLight AW3641 | Light control | Planned |
-| M5Stack Unit Infrared | IR diagnostics | Planned |
-| M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Planned |
+| M5Stack Unit FlashLight AW3641 | Light control | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit Infrared | IR diagnostics | Experimental (mock only, live hardware blocked) |
+| M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Experimental (mock only, live hardware blocked) |
 
-The other modules are outside the initial implementation milestone.
+Live module operation is outside the current implementation milestone.
 
 **Planned** means not implemented; **Experimental** means implemented but not
 physically verified; **Hardware Verified** means successfully tested on physical

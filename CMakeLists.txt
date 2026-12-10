@@ -27,6 +27,7 @@ add_library(zml-app STATIC
     src/icons.cpp
     src/lab-sessions.cpp
     src/session-builder.cpp
+    src/session-module-plans.cpp
     src/session-store.cpp
     src/session-view.cpp
     src/unit-mock.cpp

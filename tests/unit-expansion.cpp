@@ -64,6 +64,19 @@ void extio()
           "EXT mode change clears only the selected output and enables ADC");
     for (int i = 0; i < 17; ++i) mock.handle(2, 1, false);
     check(mock.input(7) == 4095 && mock.input(0) == 1, "EXT ADC clamps independently at 12-bit maximum");
+    ExtIoMock outputs;
+    check(outputs.handle(1, -1, false) && outputs.handle(1, 0, true) && outputs.channel().mode == ExtMode::pwm,
+          "EXT PWM mode activation is explicit");
+    for (unsigned i = 0; i < 105; ++i) outputs.handle(3, 1, false);
+    check(outputs.channel().draft == 100 && !outputs.channel().applied && outputs.handle(3, 0, true) &&
+          outputs.channel().applied == 100 && outputs.handle(0, 1, false) && !outputs.channel().applied,
+          "EXT PWM clamps the draft at 100 and applies only to its own channel");
+    for (unsigned i = 0; i < 3; ++i) outputs.handle(1, 1, false);
+    check(outputs.handle(1, 0, true) && outputs.channel().mode == ExtMode::servo && outputs.handle(3, 1, false) &&
+          outputs.handle(3, 0, true) && outputs.channel().applied == 1, "EXT Servo applies a documented angle");
+    check(outputs.handle(1, 1, false) && outputs.handle(1, 0, true) && outputs.channel().mode == ExtMode::rgb &&
+          outputs.handle(3, 1, false) && outputs.handle(3, 0, true) && outputs.channel().applied == 0xff0000 &&
+          outputs.channels()[0].applied == 100, "EXT NeoPixel preset stays separate from applied PWM");
 }
 void signals()
 {

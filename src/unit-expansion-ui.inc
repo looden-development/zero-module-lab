@@ -40,7 +40,7 @@ std::string ext_value(ExtMode mode, unsigned value)
 
 void draw_unit(Canvas& c, UnitRows& rows, const ExtIoMock& model)
 {
-    constexpr std::array<std::string_view, 6> short_modes{"IN", "OUT", "ADC", "SRV", "RGB", "PWM"};
+    constexpr std::array<std::string_view, 6> short_modes{"IN", "DO", "AD", "SV", "RG", "PW"};
     for (unsigned i = 0; i < ext_channels; ++i) {
         const int x = 14 + (i % 4) * 27, y = 55 + (i / 4) * 26;
         const auto mode = model.channels()[i].mode;
@@ -60,6 +60,7 @@ void draw_unit(Canvas& c, UnitRows& rows, const ExtIoMock& model)
         if (ch.mode == ExtMode::rgb) unit_lamp(c, 17, 125, 102, *ch.applied);
         else unit_bar(c, 17, 125, 102, *ch.applied, ch.mode == ExtMode::servo ? 180 : ch.mode == ExtMode::pwm ? 100 : 1);
     } else c.text(16, 110, "Not applied", c.theme.muted);
+    if (model.online()) c.fit(16, 132, 108, "Mode " + std::string(ext_modes[static_cast<unsigned>(ch.mode)]), c.theme.muted);
     rows.row(0, "Channel", "IO" + std::to_string(model.selected()));
     rows.row(1, "Mode draft", ext_modes[static_cast<unsigned>(ch.draft_mode)]);
     rows.row(2, ch.mode == ExtMode::adc ? "Stimulus raw" : "Stimulus", current ? ext_value(ch.mode, *current) : "--");

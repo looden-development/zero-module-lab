@@ -321,8 +321,10 @@ void draw_instance(Canvas& c, const SessionView& view)
         session_row(c, 98, "Default graph", active(InstanceField::setting), value);
     } else if (const auto preset = instance_led_preset(instance)) {
         session_row(c, 98, "LED preset plan", active(InstanceField::setting), unit_presets[*preset].label);
+    } else if (const auto plan = instance_expansion_plan(instance)) {
+        session_row(c, 98, plan->label, active(InstanceField::setting), plan->value);
     } else {
-        const auto info = (module && module->type == ModuleType::envii) || supports_led_plan(instance.type_id) ?
+        const auto info = (module && module->type == ModuleType::envii) || (supports_led_plan(instance.type_id) || supports_expansion_plan(instance.type_id)) ?
                           "Unsupported settings kept" : "Settings not available";
         session_row(c, 98, info, active(InstanceField::setting), {}, nullptr, false);
     }
@@ -677,7 +679,8 @@ void draw_unit_mock(Canvas& c, const App& app)
     const auto& module = modules[app.module_index()];
     const auto& mock = *app.unit_mock();
     c.bitmap(11, 28, module.icon, c.theme.accent);
-    c.fit(34, 28, 228, module.name, c.theme.text, true);
+    const auto title = module.type == ModuleType::flashlight ? without_prefix(module.name, "M5Stack ") : module.name;
+    c.fit(34, 28, 228, title, c.theme.text, true);
     c.right(309, 28, "MOCK", c.theme.warning);
     c.box(10, 52, 116, 95);
     std::visit([&](const auto& model) {
