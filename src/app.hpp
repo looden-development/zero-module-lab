@@ -46,6 +46,7 @@ struct Module {
 };
 
 extern const std::array<Module, 12> modules;
+const Module* catalog_entry(std::string_view id);
 inline constexpr std::string_view module_status = "Planned";
 inline constexpr std::string_view module_limitation = "Electrical and protocol checks pending.";
 

@@ -67,6 +67,12 @@ they remain **Experimental (mock only)**. No physical peripheral communication,
 electrical compatibility or output activation has been verified by this batch.
 [Owner acceptance, variants and simulator limits](docs/MODULE-MOCKS-07CD.md#cardputer-zero-owner-acceptance)
 
+ZML-06C adds **Open session** for exploring saved topology, inspecting
+instances and simulating availability and readiness. No saved setup is
+rewritten. Continue opens a summary, not a session runtime. Physical owner
+QA for Explorer is pending. Active hardware access remains blocked.
+[Session Explorer and owner checklist](docs/SESSION-EXPLORER.md)
+
 ## Build and test
 
 On Linux x86-64, use CMake 3.20 or newer, Make, a C++17 compiler and SDL2

@@ -27,6 +27,7 @@ add_library(zml-app STATIC
     src/icons.cpp
     src/lab-sessions.cpp
     src/session-builder.cpp
+    src/session-explorer.cpp
     src/session-module-plans.cpp
     src/session-store.cpp
     src/session-view.cpp
@@ -108,6 +109,11 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     target_link_options(zml-session-tests PRIVATE "LINKER:--wrap=fchmod,--wrap=fsync")
     add_test(NAME sessions.persistence COMMAND zml-session-tests)
     set_tests_properties(sessions.persistence PROPERTIES TIMEOUT 15)
+
+    add_executable(zml-explorer-tests tests/session-explorer.cpp)
+    target_link_libraries(zml-explorer-tests PRIVATE zml-app)
+    add_test(NAME sessions.explorer COMMAND zml-explorer-tests)
+    set_tests_properties(sessions.explorer PROPERTIES TIMEOUT 15)
 
     add_executable(zml-unit-mock-tests tests/unit-mocks.cpp)
     target_link_libraries(zml-unit-mock-tests PRIVATE zml-app)

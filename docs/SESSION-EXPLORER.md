@@ -1,0 +1,98 @@
+# Session Explorer (ZML-06C)
+
+In **Lab Sessions**, select a saved template and choose **Open session**.
+This opens a read-only view of the current saved setup. **Edit setup** in
+the same details menu is still where you change and save requirements,
+routes or module settings.
+
+## Read the topology
+
+The Cardputer Zero host sits above the planned routes. The graph shows
+Grove, EXT (unverified), and PaHub v2.1 child channels. Nested hubs appear
+before their children. Unassigned instances have no line to the host.
+Unsupported plans are labelled Legacy or Path warning. A continuation
+arrow and the parent label identify a branch whose parent is on an earlier
+page. **REQ** and **OPT** reflect the stored roles. Two instances of the
+same type can have different roles, routes, settings and mock observations.
+
+Use **F/X** to focus any of the instances or the two top actions. **Z/C**
+moves between pages of three instances, up to 16 total. **Enter** on an
+instance opens Inspect. It shows the saved route, channel, role and settings
+where supported. Inspect uses the same readers as Edit setup for ENV-II
+default graphs, LED presets, PaHub masks, EXT.IO2 mode, FlashLight mode
+and LoRa bandwidth. Other payloads remain opaque. An unknown module type
+is labelled and kept, but cannot be simulated as a known instance.
+
+## Run a mock scenario
+
+A fresh Explorer has Unknown observations. Run a scenario explicitly from
+the top-left action to simulate availability. **All present** sets observations
+for known instances. **Optional missing** and **Required missing** mark the
+first matching known instance in saved order as Missing. **Hub unavailable**
+sets the first PaHub with a supported child route to Unreachable. The rest
+of the known observations start Present in each preset. Inapplicable presets
+do not modify observations. **Custom observations** keeps existing values.
+In Inspect, press Enter to edit one known instance's mock observation,
+**Z/C** to choose, and Enter to confirm or Esc/Backspace to cancel.
+
+Observation is the simulated input. Effective availability also considers
+the planned path and its ancestors. A Present child behind an unavailable
+hub is Unreachable, not Missing. When the hub recovers, the child's own
+observation takes effect again. An Unknown hub cannot prove reachability.
+Unassigned or unsupported plans cannot count as available even when
+their observed value is Present. The topology marks Missing and Unreachable
+with dashed lines where a route is assigned. A visible Missing icon pulses
+slowly while its status text stays fixed.
+
+Open **Readiness** for counts of all instances, available instances,
+unavailable Required and Optional instances, Unknown observations and plan
+warnings. An empty setup, a setup with no scenario, or an unavailable
+Required instance cannot proceed. An unavailable Optional instance offers
+**Continue anyway** once all Required instances are available. Continue
+opens a summary only. Nothing here detects or identifies hardware, validates
+wiring, applies settings, opens drivers or executes a session.
+
+Use **Esc** or **Backspace** to return. Leaving the topology discards the
+simulation and stops animation. Reopening reloads the template fresh from
+storage. The version 1 file, unsupported configuration payloads and
+stored Required/Optional roles are unchanged by every Explorer action.
+[Lab Sessions controls and persistence](LAB-SESSIONS.md)
+
+## Combined owner checklist
+
+Use the supplied owner-operated supervisor and private staging profile
+with external units and Caps disconnected. Create a disposable template
+with a Required PaHub on Grove, two ENV-II instances on different channels
+(one Required and one Optional, with different saved graphs) and enough
+instances for at least two pages. For additional coverage, place the
+Required ENV-II behind a nested PaHub. Keep unassigned instances Optional
+so they do not obscure the Required checks.
+
+1. Choose **Open session** from saved session details. Verify Unknown
+   before running a scenario and that Edit setup is still available.
+2. Run **All present**. Verify the host, Grove branch, PaHub channel
+   labels and roles. Assigned, supported instances should show Present.
+3. Run **Optional missing** with an Optional routed instance as the first
+   Optional in saved order. Check the dashed link, then open Readiness
+   and use **Continue anyway** to open the summary.
+4. Run **Required missing**. Confirm that Readiness shows the Required
+   gap and does not offer Continue.
+5. Run **Hub unavailable**. Inspect a Present child behind it and verify
+   effective Unreachable, including a nested child if present. Set the
+   hub observation back to Present and check that descendants recover.
+6. In Inspect, change the observation for one of the identical ENV-II
+   instances. Verify that only that instance's observation changes.
+7. Use **Z/C** and **F/X** to reach instances on later pages. Verify that
+   path or unassigned labels remain clear and each instance can be opened.
+8. Inspect the saved default graphs. Back out and reopen to verify fresh
+   Unknown observations and unchanged saved requirements, routes and settings.
+9. On the LCD, check focus, status and route readability. A visible
+   Missing icon should pulse subtly about once a second with fixed
+   status text, and stop pulsing when you leave the topology.
+10. Verify Esc/Backspace navigation back to Home. Exit with **6**, then
+    confirm APPLaunch is restored and both its LCD and keyboard work.
+
+This checks the new GUI and mock behavior only. Previous module, Builder
+and Foundation acceptance is not repeated. Physical owner acceptance
+for Explorer is pending.
+[Owner-operated APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff)

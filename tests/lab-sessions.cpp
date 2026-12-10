@@ -163,6 +163,16 @@ void storage_umask(const fs::path& base)
     }
 }
 
+void choose_detail(App& app, SessionAction action)
+{
+    check(app.sessions().page() == SessionPage::details, "Navigate saved session actions");
+    const auto target = static_cast<int>(action);
+    while (app.sessions().action() != target) {
+        check(app.dispatch(app.sessions().action() < target ? Key::down : Key::up), "Focus session action");
+    }
+    check(app.dispatch(Key::enter), "Open session action");
+}
+
 void storage_faults(const fs::path& directory)
 {
     const SessionStore store(directory);
@@ -188,7 +198,7 @@ void storage_faults(const fs::path& directory)
     app.dispatch(Key::two);
     app.dispatch(Key::down);
     app.dispatch(Key::enter);
-    app.dispatch(Key::enter);
+    choose_detail(app, SessionAction::rename);
     check(app.accept_text(" after"), "Type unsaved rename");
     storage_fault = StorageFault::file_sync;
     app.dispatch(Key::enter);
@@ -213,9 +223,7 @@ void storage_faults(const fs::path& directory)
           properties(path).st_ino == published, "Retry only syncs and does not replace the record again");
     check_reopen(directory, {original.id, "Before after", {}});
 
-    app.dispatch(Key::down);
-    app.dispatch(Key::down);
-    app.dispatch(Key::enter);
+    choose_detail(app, SessionAction::remove);
     app.dispatch(Key::down);
     storage_fault = StorageFault::directory_sync;
     app.dispatch(Key::enter);
@@ -385,31 +393,26 @@ void workflows(const fs::path& directory)
     restarted.dispatch(Key::down);
     restarted.dispatch(Key::enter);
     check(restarted.sessions().selected()->id == original, "New App loads saved record");
-    restarted.dispatch(Key::enter);
+    choose_detail(restarted, SessionAction::rename);
     restarted.accept_text(" abandoned");
     restarted.dispatch(Key::back);
     check(restarted.sessions().selected()->name == "FxZc WASD 561-", "Rename cancellation keeps original");
-    restarted.dispatch(Key::enter);
+    choose_detail(restarted, SessionAction::rename);
     restarted.accept_text(" renamed");
     restarted.dispatch(Key::enter);
     check(restarted.sessions().selected()->id == original &&
           restarted.sessions().selected()->name == "FxZc WASD 561- renamed", "Rename keeps ID");
-    restarted.dispatch(Key::down);
-    restarted.dispatch(Key::enter);
+    choose_detail(restarted, SessionAction::duplicate);
     check(restarted.sessions().edit() == SessionEdit::duplicate, "Explicit duplicate editor");
     restarted.dispatch(Key::enter);
     const auto copy = restarted.sessions().selected()->id;
     check(copy != original && SessionStore(directory).load().records.size() == 2, "Duplicate creates independent record");
-    restarted.dispatch(Key::down);
-    restarted.dispatch(Key::down);
-    restarted.dispatch(Key::enter);
+    choose_detail(restarted, SessionAction::remove);
     check(restarted.sessions().page() == SessionPage::delete_confirm, "Delete requires confirmation");
     restarted.dispatch(Key::enter);
     check(restarted.sessions().page() == SessionPage::details && SessionStore(directory).load().records.size() == 2,
           "Default cancellation leaves the copy intact");
-    restarted.dispatch(Key::down);
-    restarted.dispatch(Key::down);
-    restarted.dispatch(Key::enter);
+    choose_detail(restarted, SessionAction::remove);
     restarted.dispatch(Key::down);
     restarted.dispatch(Key::enter);
     const auto remaining = SessionStore(directory).load();
@@ -511,7 +514,8 @@ void press(App& app, std::initializer_list<Key> keys)
 
 void open_builder(App& app)
 {
-    press(app, {Key::two, Key::down, Key::enter, Key::down, Key::down, Key::down, Key::enter});
+    press(app, {Key::two, Key::down, Key::enter});
+    choose_detail(app, SessionAction::setup);
     check(app.sessions().page() == SessionPage::setup && !app.wants_text(), "Open the saved setup, not text entry");
 }
 
@@ -798,7 +802,8 @@ void builder_limits_and_opaque(const fs::path& directory)
           "Editing the setup preserves legacy routes, configuration and module identity");
     setup_save(app);
     check_reopen(directory, desired);
-    press(app, {Key::up, Key::up, Key::enter, Key::enter});
+    choose_detail(app, SessionAction::duplicate);
+    press(app, {Key::enter});
     const auto* copy = app.sessions().selected();
     check(copy && copy->id != desired.id && copy->instances.size() == desired.instances.size(),
           "Duplicate a configured template through the existing workflow");

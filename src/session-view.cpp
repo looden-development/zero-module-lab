@@ -13,6 +13,7 @@ const LabSession* SessionView::selected() const
 
 void SessionView::reload(std::string_view id)
 {
+    explorer_.reset();
     inventory_ = store_.load();
     row_ = 0;
     for (const auto& record : inventory_.records) {
@@ -31,9 +32,17 @@ void SessionView::open()
     reload();
 }
 
-bool SessionView::back()
+bool SessionView::back(ExplorerTime now)
 {
     if (page_ == SessionPage::list) return false;
+    if (explorer_) {
+        if (!explorer_->back(now)) {
+            explorer_.reset();
+            page_ = SessionPage::details;
+            action_ = static_cast<int>(SessionAction::open);
+        }
+        return true;
+    }
     if (page_ >= SessionPage::setup) return back_setup();
     if (published_) {
         // The atomic operation already happened. Reopen what is presently on disk.
@@ -125,8 +134,23 @@ bool SessionView::commit_delete()
     return true;
 }
 
-bool SessionView::handle(Key key)
+void SessionView::start_explorer()
 {
+    const auto id = selected()->id;
+    reload(id);
+    if (const auto* record = selected()) {
+        result_ = SessionResult::ok;
+        explorer_ = std::make_unique<SessionExplorer>(*record);
+        page_ = SessionPage::explorer;
+    } else {
+        result_ = SessionResult::unavailable;
+        page_ = SessionPage::list;
+    }
+}
+
+bool SessionView::handle(Key key, ExplorerTime now)
+{
+    if (explorer_) return explorer_->handle(key, now);
     if (page_ >= SessionPage::setup) return handle_setup(key);
     if (page_ == SessionPage::editor) {
         if (key == Key::enter) return commit_edit();
@@ -146,25 +170,27 @@ bool SessionView::handle(Key key)
                 start_edit(SessionEdit::create);
             }
         } else if (page_ == SessionPage::details) {
-            if (action_ == 3) {
-                start_setup();
-            } else if (action_ == 2) {
+            switch (static_cast<SessionAction>(action_)) {
+            case SessionAction::open: start_explorer(); break;
+            case SessionAction::setup: start_setup(); break;
+            case SessionAction::rename: start_edit(SessionEdit::rename); break;
+            case SessionAction::duplicate: start_edit(SessionEdit::duplicate); break;
+            case SessionAction::remove:
                 page_ = SessionPage::delete_confirm;
                 action_ = 0;
-            } else {
-                start_edit(action_ == 0 ? SessionEdit::rename : SessionEdit::duplicate);
+                break;
             }
         } else if (published_ || action_ == 1) {
             return commit_delete();
         } else {
-            return back();
+            return back(now);
         }
         return true;
     }
     const int direction = key == Key::up ? -1 : key == Key::down ? 1 : 0;
     if (direction == 0 || published_) return false;
     if (page_ != SessionPage::list) {
-        const int next = std::clamp(action_ + direction, 0, page_ == SessionPage::details ? 3 : 1);
+        const int next = std::clamp(action_ + direction, 0, page_ == SessionPage::details ? static_cast<int>(session_actions.size()) - 1 : 1);
         return std::exchange(action_, next) != next;
     }
     const int next = std::clamp(row_ + direction, 0, static_cast<int>(inventory_.records.size()));
