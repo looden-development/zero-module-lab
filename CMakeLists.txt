@@ -31,6 +31,7 @@ add_library(zml-app STATIC
     src/session-view.cpp
     src/unit-mock.cpp
     src/unit-i2c-mocks.cpp
+    src/unit-signal-mocks.cpp
     src/preferences.cpp
     src/render.cpp
 )

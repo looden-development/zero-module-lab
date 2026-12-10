@@ -71,3 +71,60 @@ void draw_unit(Canvas& c, UnitRows& rows, const ExtIoMock& model)
         c.text(136, 135, ok ? "Applied in mock" : "Invalid for mode", ok ? c.theme.success : c.theme.error);
     }
 }
+
+void draw_unit(Canvas& c, UnitRows& rows, const FlashLightMock& model)
+{
+    const auto state = model.light();
+    const auto light = state == LightState::flash ? c.theme.warning :
+                       state == LightState::reduced ? c.theme.muted :
+                       state == LightState::torch ? c.theme.accent : c.theme.line;
+    c.fill(19, 76, 33, 29, c.theme.line, 4);
+    c.fill(22, 79, 27, 23, c.theme.panel, 3);
+    c.fill(48, 77, 9, 27, light, 2);
+    if (model.requested_on()) {
+        c.line(61, 90, 113, 90, light);
+        c.line(61, 83, 106, 65, light);
+        c.line(61, 97, 106, 115, light);
+        if (state == LightState::flash) {
+            c.line(64, 87, 111, 77, light);
+            c.line(64, 93, 111, 103, light);
+        }
+    }
+    c.text(17, 119, state == LightState::reduced ? "Reduced" : state == LightState::off ? "Off" :
+                    state == LightState::flash ? "Flash" : "Torch", c.theme.text);
+    rows.row(0, "Mode (SIM S1)", model.mode() == FlashMode::torch ? "Torch" : "Flash");
+    rows.row(1, "Request on", model.requested_on() ? "EN high" : "Enter");
+    rows.row(2, "Request off", model.requested_on() ? "Enter" : "EN low");
+    c.fit(137, 110, 169, model.mode() == FlashMode::flash ? "220 ms typ. then dim" : "No torch timeout", c.theme.muted);
+    c.text(137, 130, "No physical output", c.theme.muted);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const InfraredMock& model)
+{
+    const auto& capture = model.frame();
+    constexpr std::string_view modes[]{"RX fixture", "TX preview"};
+    c.text(17, 55, modes[model.transmit()], c.theme.muted);
+    if (capture.size) {
+        constexpr unsigned span = 18000;
+        unsigned elapsed = 0;
+        int x = 17;
+        for (unsigned i = 0; i < capture.size && elapsed < span; ++i) {
+            const int y = i % 2 ? 96 : 78;
+            if (i) c.line(x, y, x, i % 2 ? 78 : 96, c.theme.accent);
+            elapsed = std::min(span, elapsed + capture.microseconds[i]);
+            const int stop = 17 + 100 * elapsed / span;
+            c.line(x, y, stop, y, c.theme.accent);
+            x = stop;
+        }
+        c.text(17, 100, "First 18 ms", c.theme.muted);
+        if (const auto data = model.decoded()) {
+            c.fit(17, 122, 102, unit_hex(data->address) + " / " + unit_hex(data->command), c.theme.text);
+        } else c.text(17, 122, std::to_string(capture.size) + " pulses", c.theme.text);
+    } else c.text(17, 86, "No capture", c.theme.text);
+    rows.row(0, "Mode", modes[model.transmit()]);
+    rows.row(1, "Fixture", InfraredMock::fixtures[model.fixture()]);
+    constexpr std::string_view status[]{"Ready", "Previewed", "Decoded", "Rejected"};
+    rows.row(2, model.transmit() ? "Preview TX" : "Inject RX", status[static_cast<unsigned>(model.status())]);
+    rows.row(3, "Clear capture", "Enter");
+    rows.row(4, "Reset", "Enter");
+}

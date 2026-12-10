@@ -65,10 +65,61 @@ void extio()
     for (int i = 0; i < 17; ++i) mock.handle(2, 1, false);
     check(mock.input(7) == 4095 && mock.input(0) == 1, "EXT ADC clamps independently at 12-bit maximum");
 }
+void signals()
+{
+    using namespace std::chrono_literals;
+    const UnitTime now{1s};
+    FlashLightMock flash;
+    check(!flash.wakeup() && flash.handle(1, 0, true, now) && flash.light() == LightState::torch &&
+          flash.requested_on() && !flash.advance(now + 2s), "Torch is steady without a timeout");
+    check(!flash.handle(0, 1, false, now) && flash.handle(2, 0, true, now) && !flash.requested_on() &&
+          flash.handle(0, 1, false, now) && flash.mode() == FlashMode::flash &&
+          flash.handle(1, 0, true, now) && flash.light() == LightState::flash && flash.wakeup() == now + 220ms,
+          "Flash selection and typical timeout are separate from an explicit EN request");
+    check(!flash.advance(now + 219ms) && flash.advance(now + 220ms) && flash.light() == LightState::reduced &&
+          flash.requested_on() && !flash.wakeup(), "Timeout reduces preview without deasserting EN");
+    check(flash.handle(2, 0, true, now + 221ms) && flash.light() == LightState::off && !flash.requested_on() &&
+          flash.handle(1, 0, true, now + 222ms) && flash.handle(2, 0, true, now + 223ms) &&
+          !flash.advance(now + 1s), "Explicit off cancels the pending deadline");
+
+    const auto valid = make_ir_fixture(IrFixture::valid);
+    const auto data = decode_ir_nec(valid);
+    check(valid.size == 67 && valid.microseconds[0] == 8960 && valid.microseconds[1] == 4480 && data &&
+          data->address == 0xa6 && data->command == 0x53, "Standard NEC fixture length, timing and LSB-first decode");
+    for (const auto fault : {IrFixture::bad_timing, IrFixture::bad_inverse, IrFixture::truncated}) {
+        check(!decode_ir_nec(make_ir_fixture(fault)), "NEC rejects timing, inverse and truncated fixtures");
+    }
+    auto oversized = valid;
+    ++oversized.size;
+    check(!decode_ir_nec(oversized), "NEC rejects an oversized envelope");
+    InfraredMock ir;
+    check(!ir.transmit() && ir.handle(0, 1, false) && ir.transmit() && ir.handle(2, 0, true) &&
+          ir.status() == InfraredMock::Status::tx_preview && !ir.decoded(), "TX previews without claiming RX");
+    check(ir.handle(0, -1, false) && ir.handle(1, 1, false) && ir.handle(2, 0, true) &&
+          ir.status() == InfraredMock::Status::rejected && ir.handle(3, 0, true) && !ir.frame().size &&
+          ir.fixture() == 1 && ir.handle(4, 0, true) && ir.fixture() == 0 && ir.handle(2, 0, true) &&
+          ir.status() == InfraredMock::Status::decoded, "RX rejects malformed capture, clears and recovers after reset");
+}
+
+void flash_lifecycle()
+{
+    using namespace std::chrono_literals;
+    const EnvTime now{1s};
+    App app({});
+    check(app.dispatch(Key::one), "Open mock catalog");
+    while (modules[app.module_index()].type != ModuleType::flashlight) check(app.dispatch(Key::down), "Find flashlight");
+    check(app.dispatch(Key::enter, now) && !app.unit_mock() && app.wait_ms(now) == -1 &&
+          app.dispatch(Key::enter, now) && app.wait_ms(now) == -1, "Details and idle mock start no timer");
+    check(app.dispatch(Key::right, now) && app.dispatch(Key::down, now) && app.dispatch(Key::enter, now) &&
+          app.wait_ms(now) == 220 && app.dispatch(Key::backspace, now) && !app.unit_mock() &&
+          app.wait_ms(now) == -1 && !app.tick(now + 1s), "Leaving flash mock cancels its one-shot deadline");
+}
 } // namespace
 
 int main()
 {
     pahub();
     extio();
+    signals();
+    flash_lifecycle();
 }

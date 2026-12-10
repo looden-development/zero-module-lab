@@ -114,7 +114,7 @@ void home_and_catalog(const fs::path& config)
     };
     constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
         ModuleType::step16, ModuleType::bytebutton, ModuleType::pahub, ModuleType::extio,
-        ModuleType::dual_button, ModuleType::rgb, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::dual_button, ModuleType::rgb, ModuleType::flashlight, ModuleType::infrared,
         ModuleType::catalog_only};
     std::set<Icon> icons;
     Frame frame;
@@ -600,6 +600,12 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                     case ModuleType::extio:
                         press({Key::down, Key::right, Key::right, Key::enter, Key::down, Key::right, Key::right,
                                Key::right, Key::right, Key::right, Key::right, Key::right, Key::right});
+                        break;
+                    case ModuleType::flashlight:
+                        press({Key::down, Key::enter});
+                        break;
+                    case ModuleType::infrared:
+                        press({Key::left, Key::down, Key::down, Key::enter});
                         break;
                     case ModuleType::dual_button:
                         check(app.tick(EnvClock::now() + 1200ms), "Render timed hold without sleeping");
