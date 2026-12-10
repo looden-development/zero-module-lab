@@ -668,6 +668,8 @@ void draw_unit(Canvas& c, UnitRows& rows, const RgbMock& model)
     c.text(136, 136, "One LED per apply", c.theme.muted);
 }
 
+#include "unit-expansion-ui.inc"
+
 void draw_unit_mock(Canvas& c, const App& app)
 {
     const auto& module = modules[app.module_index()];

@@ -113,7 +113,7 @@ void home_and_catalog(const fs::path& config)
         "M5Stack Unit FlashLight AW3641", "M5Stack Unit Infrared", "M5Stack Cap LoRa-1262",
     };
     constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
-        ModuleType::step16, ModuleType::bytebutton, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::step16, ModuleType::bytebutton, ModuleType::pahub, ModuleType::extio,
         ModuleType::dual_button, ModuleType::rgb, ModuleType::catalog_only, ModuleType::catalog_only,
         ModuleType::catalog_only};
     std::set<Icon> icons;
@@ -593,6 +593,13 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                         break;
                     case ModuleType::bytebutton:
                         press({Key::down, Key::right, Key::enter, Key::down, Key::left, Key::down, Key::right});
+                        break;
+                    case ModuleType::pahub:
+                        press({Key::enter, Key::right, Key::right, Key::enter});
+                        break;
+                    case ModuleType::extio:
+                        press({Key::down, Key::right, Key::right, Key::enter, Key::down, Key::right, Key::right,
+                               Key::right, Key::right, Key::right, Key::right, Key::right, Key::right});
                         break;
                     case ModuleType::dual_button:
                         check(app.tick(EnvClock::now() + 1200ms), "Render timed hold without sleeping");

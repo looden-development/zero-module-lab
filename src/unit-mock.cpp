@@ -379,6 +379,8 @@ UnitMockState make_mock(ModuleType type)
     case ModuleType::bytebutton: return ByteButtonMock{};
     case ModuleType::dual_button: return DualButtonMock{};
     case ModuleType::rgb: return RgbMock{};
+    case ModuleType::pahub: return PaHubMock{};
+    case ModuleType::extio: return ExtIoMock{};
     default:
         assert(type == ModuleType::joystick2);
         return JoystickMock{};
