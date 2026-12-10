@@ -113,7 +113,7 @@ void home_and_catalog(const fs::path& config)
         "M5Stack Unit FlashLight AW3641", "M5Stack Unit Infrared", "M5Stack Cap LoRa-1262",
     };
     constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
-        ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::step16, ModuleType::bytebutton, ModuleType::catalog_only, ModuleType::catalog_only,
         ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only,
         ModuleType::catalog_only};
     std::set<Icon> icons;

@@ -561,6 +561,62 @@ void draw_unit(Canvas& c, UnitRows& rows, const ScrollMock& model)
     rows.row(4, "LED preset", unit_presets[model.preset()].label);
 }
 
+void draw_unit(Canvas& c, UnitRows& rows, const Step16Mock& model)
+{
+    constexpr std::array<int, 16> dial_x{0, 9, 16, 21, 22, 21, 16, 9, 0, -9, -16, -21, -22, -21, -16, -9};
+    const auto position = model.position();
+    for (unsigned i = 0; i < dial_x.size(); ++i) {
+        const int x = 42 + dial_x[i];
+        const int y = 81 + dial_x[(i + 12) % 16];
+        c.fill(x - 1, y - 1, 3, 3, i == position ? c.theme.accent : c.theme.line);
+    }
+    c.line(42, 81, 42 + dial_x[position] * 3 / 4, 81 + dial_x[(position + 12) % 16] * 3 / 4, c.theme.accent);
+    // Seven-segment panel dimming is a software preview, not measured luminance.
+    constexpr std::array<int, 7> sx{79, 99, 99, 79, 75, 75, 79}, sy{60, 64, 82, 98, 82, 64, 79};
+    const auto segments = model.display() ? step16_segments(position) : 0;
+    const auto mix = [&](unsigned shift) {
+        const auto base = (c.theme.panel >> shift) & 255U;
+        const auto lit = (c.theme.accent >> shift) & 255U;
+        return (base * (100 - model.display_level()) + lit * model.display_level()) / 100;
+    };
+    const auto level_color = (mix(16) << 16) | (mix(8) << 8) | mix(0);
+    for (int i = 0; i < 7; ++i) {
+        const bool horizontal = i == 0 || i == 3 || i == 6;
+        c.fill(sx[i], sy[i], horizontal ? 20 : 4, horizontal ? 4 : 15,
+               segments & (1 << i) ? level_color : c.theme.line);
+    }
+    const std::string hex = std::string("0x") + "0123456789ABCDEF"[position];
+    c.text(18, 109, std::to_string(position) + " / " + hex, c.theme.text);
+    c.text(18, 127, "LED", c.theme.muted);
+    unit_lamp(c, 56, 130, 48, model.indicator());
+    rows.row(0, "Position", hex);
+    rows.row(1, "Display", model.display() ? "On" : "Off");
+    rows.row(2, "Display level", std::to_string(model.display_level()) + "%");
+    rows.row(3, "LED preset", unit_presets[model.preset()].label);
+    rows.row(4, "LED level", std::to_string(model.led_level()) + "%");
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const ByteButtonMock& model)
+{
+    const auto mask = model.pressed();
+    for (int i = 0; i < ByteButtonMock::buttons; ++i) {
+        const int x = 16 + (i % 4) * 26, y = 57 + (i / 4) * 30;
+        const bool pressed = mask && (*mask & (1U << i));
+        c.box(x, y, 22, 17, i == model.button());
+        c.text(x + 7, y, std::to_string(i), pressed ? c.theme.accent : c.theme.muted);
+        if (pressed) c.fill(x + 3, y + 3, 3, 10, c.theme.accent);
+        if (model.changed() & (1U << i)) c.fill(x + 16, y + 3, 3, 10, c.theme.warning);
+        unit_lamp(c, x, y + 18, 22, mask ? model.preview(i) : 0);
+    }
+    c.text(17, 119, mask ? "LED 8" : "No reply", mask ? c.theme.muted : c.theme.error);
+    if (mask) unit_lamp(c, 76, 122, 34, model.preview(8));
+    rows.row(0, "Input set", ByteButtonMock::scenarios[model.scenario()]);
+    rows.row(1, "Button", std::to_string(model.button()) + (!mask ? " --" : (*mask & (1U << model.button())) ? " Down" : " Up"));
+    rows.row(2, "User LED", std::to_string(model.led()));
+    rows.row(3, "LED preset", unit_presets[model.pixel().preset].label);
+    rows.row(4, "LED level", std::to_string(model.pixel().level));
+}
+
 void draw_unit_mock(Canvas& c, const App& app)
 {
     const auto& module = modules[app.module_index()];

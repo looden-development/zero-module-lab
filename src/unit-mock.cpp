@@ -28,10 +28,18 @@ std::uint32_t rgb(unsigned red, unsigned green, unsigned blue)
     return (red << 16) | (green << 8) | blue;
 }
 
+std::uint32_t scale_rgb(std::uint32_t color, unsigned level, unsigned max)
+{
+    const auto channel = [=](unsigned shift) { return byte(color >> shift) * level / max; };
+    return rgb(channel(16), channel(8), channel(0));
+}
+
 // Only the documented bytes used by these mocks. They never reach a bus.
 constexpr std::uint8_t joy_axes = 0x00, joy_button = 0x20, joy_rgb = 0x30;
 constexpr std::uint8_t scroll_position = 0x10, scroll_button = 0x20, scroll_rgb = 0x30,
                        scroll_reset = 0x40, scroll_delta = 0x50;
+constexpr std::uint8_t step_display = 0x10, step_display_level = 0x20, step_led_level = 0x41, step_rgb = 0x50;
+constexpr std::uint8_t byte_level = 0x10, byte_rgb = 0x20;
 
 } // namespace
 
@@ -157,9 +165,137 @@ bool ScrollMock::handle(int row, int direction, bool enter)
     return true;
 }
 
+std::optional<unsigned> decode_step16(UnitReply reply)
+{
+    if (reply.size != 1 || reply.bytes[0] >= 16) return {};
+    return reply.bytes[0];
+}
+
+std::uint8_t step16_segments(unsigned position)
+{
+    // Segments a–g of a standard hexadecimal seven-segment preview.
+    constexpr std::array<std::uint8_t, 16> segments{
+        0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0x77, 0x7c, 0x39, 0x5e, 0x79, 0x71};
+    return position < segments.size() ? segments[position] : 0;
+}
+
+bool Step16Mock::write(UnitWrite command)
+{
+    const auto& data = command.payload;
+    if (command.reg == step_rgb && data.size == 3) {
+        color_ = rgb(data.bytes[0], data.bytes[1], data.bytes[2]);
+        return true;
+    }
+    if (data.size != 1) return false;
+    const auto value = data.bytes[0];
+    if (command.reg == step_display && (value == 0 || value == 0xfe)) display_ = value != 0;
+    else if (command.reg == step_display_level && value <= 100) display_level_ = value;
+    else if (command.reg == step_led_level && value <= 100) led_level_ = value;
+    else return false;
+    return true;
+}
+
+bool Step16Mock::handle(int row, int direction, bool enter)
+{
+    if (row == 0 && direction) {
+        const auto value = decode_step16({{byte(cycle(position_, direction, 16))}, 1});
+        if (!value) return false;
+        position_ = *value;
+        return true;
+    }
+    if (row == 1 && (direction || enter)) {
+        return write({step_display, {{byte(display_ ? 0 : 0xfe)}, 1}});
+    }
+    if (row == 2 && direction) {
+        const int next = std::clamp(display_level_ + direction * 5, 0, 100);
+        return next != display_level_ && write({step_display_level, {{byte(next)}, 1}});
+    }
+    if (row == 3 && direction) {
+        preset_ = cycle(preset_, direction, unit_presets.size());
+        const auto color = unit_presets[preset_].color;
+        return write({step_rgb, {{byte(color >> 16), byte(color >> 8), byte(color)}, 3}});
+    }
+    if (row == 4 && direction) {
+        const int next = std::clamp(led_level_ + direction * 5, 0, 100);
+        return next != led_level_ && write({step_led_level, {{byte(next)}, 1}});
+    }
+    return false;
+}
+
+std::uint32_t Step16Mock::indicator() const { return scale_rgb(color_, led_level_, 100); }
+
+std::optional<UnitWrite> bytebutton_rgb_write(unsigned led, std::uint32_t color)
+{
+    if (led >= ByteButtonMock::leds) return {};
+    return UnitWrite{byte(byte_rgb + led * 4), {{byte(color), byte(color >> 8), byte(color >> 16), 0}, 4}};
+}
+
+std::optional<std::uint8_t> decode_bytebutton(UnitReply reply)
+{
+    if (reply.size != 1) return {};
+    // The firmware packs the raw GPIO levels. Each switch pulls its line low.
+    return byte(~reply.bytes[0]);
+}
+
+bool ByteButtonMock::write(UnitWrite command)
+{
+    const auto& data = command.payload;
+    if (command.reg >= byte_level && command.reg < byte_level + leds && data.size == 1) {
+        pixels_[command.reg - byte_level].level = data.bytes[0];
+        return true;
+    }
+    if (command.reg >= byte_rgb && command.reg < byte_rgb + leds * 4 &&
+        (command.reg - byte_rgb) % 4 == 0 && data.size == 4 && data.bytes[3] == 0) {
+        pixels_[(command.reg - byte_rgb) / 4].color = rgb(data.bytes[2], data.bytes[1], data.bytes[0]);
+        return true;
+    }
+    return false;
+}
+
+void ByteButtonMock::sample()
+{
+    const auto next = decode_bytebutton({{byte(~mock_pressed_)}, scenario_ == 3 ? 0U : 1U});
+    changed_ = reading_ && next ? *reading_ ^ *next : 0;
+    reading_ = next;
+}
+
+bool ByteButtonMock::handle(int row, int direction, bool enter)
+{
+    if (row == 0 && direction) {
+        scenario_ = cycle(scenario_, direction, scenarios.size());
+        constexpr std::array<std::uint8_t, 4> masks{0x00, 0x55, 0xff, 0x00};
+        mock_pressed_ = masks[scenario_];
+        sample();
+    } else if (row == 1 && direction) {
+        button_ = cycle(button_, direction, buttons);
+    } else if (row == 1 && enter && reading_) {
+        mock_pressed_ ^= 1U << button_;
+        sample();
+    } else if (row == 2 && direction) {
+        led_ = cycle(led_, direction, leds);
+    } else if (row == 3 && direction && reading_) {
+        auto& preset = pixels_[led_].preset;
+        preset = cycle(preset, direction, unit_presets.size());
+        return write(*bytebutton_rgb_write(led_, unit_presets[preset].color));
+    } else if (row == 4 && direction && reading_) {
+        const int level = pixels_[led_].level;
+        const int next = std::clamp(level + direction, 0, 255);
+        return next != level && write({byte(byte_level + led_), {{byte(next)}, 1}});
+    } else return false;
+    return true;
+}
+
+std::uint32_t ByteButtonMock::preview(unsigned led) const
+{
+    if (led >= pixels_.size()) return 0;
+    return scale_rgb(pixels_[led].color, pixels_[led].level, 255);
+}
+
 UnitMock::UnitMock(ModuleType type)
 {
     if (type == ModuleType::scroll) state_.emplace<ScrollMock>();
+    else if (type == ModuleType::step16) state_.emplace<Step16Mock>();
+    else if (type == ModuleType::bytebutton) state_.emplace<ByteButtonMock>();
 }
 
 bool UnitMock::handle(Key key)

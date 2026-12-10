@@ -9,7 +9,7 @@
 namespace zml {
 
 enum class Key;
-enum class ModuleType { catalog_only, envii, joystick2, scroll };
+enum class ModuleType { catalog_only, envii, joystick2, scroll, step16, bytebutton };
 
 struct UnitPreset { std::string_view label, token; std::uint32_t color; };
 inline constexpr std::array unit_presets{
@@ -82,6 +82,53 @@ private:
     std::optional<int> position_;
 };
 
+std::optional<unsigned> decode_step16(UnitReply reply);
+std::uint8_t step16_segments(unsigned position);
+std::optional<UnitWrite> bytebutton_rgb_write(unsigned led, std::uint32_t color);
+std::optional<std::uint8_t> decode_bytebutton(UnitReply reply);
+
+struct Step16Mock {
+    static constexpr int fields = 5;
+    bool handle(int row, int direction, bool enter);
+    unsigned position() const { return position_; }
+    bool display() const { return display_; }
+    int display_level() const { return display_level_; }
+    int preset() const { return preset_; }
+    int led_level() const { return led_level_; }
+    std::uint32_t indicator() const;
+
+private:
+    bool write(UnitWrite command);
+    unsigned position_ = 0;
+    bool display_ = true;
+    int display_level_ = 50;
+    int preset_ = 0, led_level_ = 50;
+    std::uint32_t color_ = 0;
+};
+
+struct ByteButtonMock {
+    static constexpr int fields = 5, buttons = 8, leds = 9;
+    static constexpr std::array<std::string_view, 4> scenarios{
+        "Released", "Alternating", "All pressed", "No reply"};
+    struct Pixel { int preset = 0; int level = 255; std::uint32_t color = 0; };
+    bool handle(int row, int direction, bool enter);
+    int scenario() const { return scenario_; }
+    int button() const { return button_; }
+    int led() const { return led_; }
+    const Pixel& pixel() const { return pixels_[led_]; }
+    std::optional<std::uint8_t> pressed() const { return reading_; }
+    std::uint8_t changed() const { return changed_; }
+    std::uint32_t preview(unsigned led) const;
+
+private:
+    bool write(UnitWrite command);
+    void sample();
+    int scenario_ = 0, button_ = 0, led_ = 0;
+    std::uint8_t mock_pressed_ = 0, changed_ = 0;
+    std::optional<std::uint8_t> reading_ = 0;
+    std::array<Pixel, leds> pixels_{};
+};
+
 class UnitMock {
 public:
     explicit UnitMock(ModuleType type);
@@ -90,7 +137,7 @@ public:
     const auto& state() const { return state_; }
 
 private:
-    std::variant<JoystickMock, ScrollMock> state_;
+    std::variant<JoystickMock, ScrollMock, Step16Mock, ByteButtonMock> state_;
     int row_ = 0;
 };
 

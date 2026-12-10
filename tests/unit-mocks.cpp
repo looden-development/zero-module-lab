@@ -62,6 +62,45 @@ void scroll()
           "Scroll read failure is explicit and recoverable");
 }
 
+void step16()
+{
+    Step16Mock mock;
+    for (unsigned position = 0; position < 16; ++position) {
+        check(decode_step16({{static_cast<std::uint8_t>(position)}, 1}) == position &&
+              mock.position() == position && step16_segments(position) != 0, "Step16 covers every hex digit");
+        check(mock.handle(0, 1, false), "Step16 rotates one detent");
+    }
+    check(mock.position() == 0 && mock.handle(0, -1, false) && mock.position() == 15 &&
+          !decode_step16({{16}, 1}) && !decode_step16({{}, 0}) && step16_segments(16) == 0,
+          "Step16 wraps both ways and rejects invalid replies");
+    check(mock.display() && mock.handle(1, 0, true) && !mock.display() && mock.position() == 15,
+          "Step16 display control does not change rotary position");
+    for (int i = 0; i < 10; ++i) check(mock.handle(2, 1, false), "Step16 display brightens");
+    check(!mock.handle(2, 1, false) && mock.display_level() == 100 && mock.led_level() == 50,
+          "Step16 bounds display level independently from indicator");
+    check(mock.handle(3, 1, false) && mock.indicator() == 0x7f0000 && mock.handle(4, -1, false) &&
+          mock.led_level() == 45 && mock.indicator() == 0x720000, "Step16 models its RGB brightness");
+}
+
+void bytebutton()
+{
+    const auto command = bytebutton_rgb_write(8, 0x123456);
+    check(command && command->reg == 0x40 && command->payload.size == 4 &&
+          command->payload.bytes == std::array<std::uint8_t, 4>{0x56, 0x34, 0x12, 0} &&
+          !bytebutton_rgb_write(9, 0), "ByteButton RGB888 encoding and LED bound");
+    check(decode_bytebutton({{0xa5}, 1}) == 0x5a && !decode_bytebutton({{}, 0}), "ByteButton active-low packed reply");
+    ByteButtonMock mock;
+    check(mock.handle(1, 0, true) && mock.pressed() == 1 && mock.changed() == 1 &&
+          mock.handle(1, 1, false) && mock.handle(1, 0, true) && mock.pressed() == 3 && mock.changed() == 2,
+          "ByteButton independently toggles and highlights multiple held buttons");
+    check(mock.handle(2, -1, false) && mock.led() == 8 && mock.handle(3, -1, false) &&
+          mock.preview(8) == 0xff8000 && mock.preview(0) == 0, "ByteButton controls the ninth LED separately");
+    check(!mock.handle(4, 1, false) && mock.handle(4, -1, false) && mock.preview(8) == 0xfe7f00,
+          "ByteButton brightness is bounded and scales channels");
+    check(mock.handle(0, -1, false) && !mock.pressed() && mock.changed() == 0 && !mock.handle(1, 0, true) &&
+          mock.handle(0, -1, false) && mock.pressed() == 0xff, "ByteButton reports lost reads, then recovers with an all-pressed fixture");
+}
+
 void lifecycle()
 {
     App app({});
@@ -81,5 +120,7 @@ int main()
 {
     joystick();
     scroll();
+    step16();
+    bytebutton();
     lifecycle();
 }
