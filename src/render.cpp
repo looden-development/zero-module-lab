@@ -188,11 +188,164 @@ void draw_home(Canvas& c, int selected)
     c.footer("F/X  Move     Enter  Open     1-6  Jump");
 }
 
-void session_row(Canvas& c, int y, std::string_view text, bool active)
+void session_row(Canvas& c, int y, std::string_view text, bool active, std::string_view value = {},
+                 const Icon* icon = nullptr, bool enabled = true)
 {
     c.box(10, y, 300, 17, active);
-    c.fit(19, y + 1, 268, text, c.theme.text);
+    if (icon) c.bitmap(17, y + 1, *icon, active ? c.theme.accent : c.theme.muted);
+    const int left = icon ? 38 : 19;
+    const int right = 287 - (value.empty() ? 0 : text_width(c.theme.body, value) + 10);
+    c.fit(left, y + 1, right - left, text, enabled ? c.theme.text : c.theme.muted);
+    if (!value.empty()) c.right(287, y + 1, value, active && enabled ? c.theme.accent : c.theme.muted);
     if (active) c.right(299, y + 1, ">", c.theme.accent);
+}
+
+void scroll_thumb(Canvas& c, int x, int y, int track, int total, int visible, int first)
+{
+    if (total <= visible) return;
+    const int thumb = track * visible / total;
+    c.fill(x, y, 3, track, c.theme.line);
+    c.fill(x, y + (track - thumb) * first / (total - visible), 3, thumb, c.theme.accent);
+}
+
+std::string_view without_prefix(std::string_view name, std::string_view prefix)
+{
+    if (name.substr(0, prefix.size()) == prefix) name.remove_prefix(prefix.size());
+    return name;
+}
+
+void draw_module_rows(Canvas& c, int selected, int first, bool show_status)
+{
+    for (int row = 0; row < catalog_rows; ++row) {
+        const int index = first + row;
+        const int y = 46 + 20 * row;
+        const bool active = index == selected;
+        const auto& module = modules[index];
+        c.box(10, y, 291, 18, active);
+        c.bitmap(16, y + 1, module.icon, active ? c.theme.accent : c.theme.muted);
+        const auto label = without_prefix(module.name, "M5Stack ");
+        const auto status = module.type == ModuleType::envii ? "Experimental" : module_status;
+        const int room = show_status ? 246 - text_width(c.theme.body, status) : 254;
+        c.fit(37, y + 1, room, label, c.theme.text);
+        if (show_status) c.right(291, y + 1, status, c.theme.warning);
+    }
+    scroll_thumb(c, 306, 46, 98, static_cast<int>(modules.size()), catalog_rows, first);
+}
+
+const Module* catalog_entry(std::string_view id)
+{
+    const auto item = std::find_if(modules.begin(), modules.end(),
+                                   [id](const auto& module) { return module.id == id; });
+    return item != modules.end() ? &*item : nullptr;
+}
+
+std::string instance_label(const LabSession& setup, int index, const Module* module)
+{
+    const auto& item = setup.instances[index];
+    if (!module) return "#" + std::to_string(index + 1) + " " + item.type_id;
+    const auto ordinal = 1 + std::count_if(setup.instances.begin(), setup.instances.begin() + index,
+                              [&](const auto& other) { return other.type_id == item.type_id; });
+    return std::string(without_prefix(without_prefix(module->name, "M5Stack "), "Unit ")) +
+           " #" + std::to_string(ordinal);
+}
+
+std::string planned_route(const SessionView& view)
+{
+    if (!view.supported_plan()) return "Legacy (unverified)";
+    const auto& route = view.instance().route;
+    switch (route.kind) {
+    case RouteKind::unspecified: return "Unassigned";
+    case RouteKind::grove: return "Grove";
+    case RouteKind::ext: return "EXT (unverified)";
+    case RouteKind::parent: {
+        const auto& items = view.setup().instances;
+        const auto parent = std::find_if(items.begin(), items.end(),
+                                          [&](const auto& item) { return item.id == route.parent_id; });
+        if (parent != items.end()) {
+            return instance_label(view.setup(), static_cast<int>(parent - items.begin()),
+                                  catalog_entry(parent->type_id));
+        }
+        break;
+    }
+    }
+    return "Unassigned";
+}
+
+void draw_setup(Canvas& c, const SessionView& view)
+{
+    const auto& setup = view.setup();
+    const int size = static_cast<int>(setup.instances.size());
+    c.text(11, 28, "Session Builder", c.theme.text, true);
+    if (view.published()) c.right(308, 28, "Sync unconfirmed", c.theme.warning);
+    else if (view.setup_dirty()) c.right(308, 28, "Unsaved changes", c.theme.warning);
+    c.fit(12, 45, 217, setup.name, c.theme.accent);
+    c.right(308, 45, std::to_string(size) + "/" + std::to_string(session_instance_limit), c.theme.muted);
+    const bool full = setup.instances.size() == session_instance_limit;
+    for (int row = view.setup_first(); row <= size + 1 && row < view.setup_first() + setup_rows; ++row) {
+        const int y = 62 + 17 * (row - view.setup_first());
+        const bool active = row == view.setup_row();
+        if (row == 0) {
+            session_row(c, y, "+ Add module", active, full ? "Limit reached" : "", nullptr, !full);
+        } else if (row == size + 1) {
+            session_row(c, y, "Save session", active);
+        } else {
+            const auto& instance = setup.instances[row - 1];
+            const auto* module = catalog_entry(instance.type_id);
+            session_row(c, y, instance_label(setup, row - 1, module), active,
+                        instance.required ? "Required" : "Optional", module ? &module->icon : nullptr);
+        }
+    }
+    scroll_thumb(c, 313, 62, 68, size + 2, setup_rows, view.setup_first());
+    c.fit(12, 132, 296, view.notice().empty() ? "Offline plans only. No execution." : view.notice(),
+          view.notice().empty() ? c.theme.muted : view.published() ? c.theme.warning : c.theme.error);
+    c.footer(view.published() ? "Enter  Retry sync     Esc  Reload" :
+             "F/X Move  Enter Open  Esc/Backspace Back");
+}
+
+void draw_instance(Canvas& c, const SessionView& view)
+{
+    const auto& instance = view.instance();
+    const auto* module = catalog_entry(instance.type_id);
+    c.text(11, 28, "Edit module", c.theme.text, true);
+    if (module) c.bitmap(115, 28, module->icon, c.theme.accent);
+    c.fit(137, 28, 173, instance_label(view.setup(), view.setup_row() - 1, module), c.theme.accent);
+    const auto active = [&](InstanceField field) { return view.action() == static_cast<int>(field); };
+    session_row(c, 47, "Role", active(InstanceField::role), instance.required ? "Required" : "Optional");
+    session_row(c, 64, "Planned route", active(InstanceField::route), planned_route(view));
+    const auto channel = instance.route.channel;
+    session_row(c, 81, "PaHub channel", active(InstanceField::channel),
+                channel ? "CH" + std::to_string(*channel) : "-", nullptr, view.editable_channel());
+    if (const auto graph = instance_graph(instance)) {
+        const auto value = *graph == EnvMetric::temperature ? "Temperature" :
+                           *graph == EnvMetric::humidity ? "Humidity" : "Pressure";
+        session_row(c, 98, "Default graph", active(InstanceField::graph), value);
+    } else {
+        const auto info = module && module->type == ModuleType::envii ?
+                          "Unsupported settings kept" : "Settings not available";
+        session_row(c, 98, info, active(InstanceField::graph), {}, nullptr, false);
+    }
+    session_row(c, 115, "Remove module", active(InstanceField::remove));
+    c.text(12, 133, "Plans only. No hardware access.", c.theme.muted);
+    c.footer(active(InstanceField::remove) ? "F/X  Select   Enter  Remove   Esc  Back" :
+                                          "F/X  Select   Z/C  Change   Esc  Back");
+}
+
+void draw_setup_confirmation(Canvas& c, const SessionView& view)
+{
+    const bool remove = view.page() == SessionPage::remove_instance_confirm;
+    c.text(11, 28, remove ? "Remove module?" : "Discard setup changes?", c.theme.text, true);
+    const auto label = remove ? instance_label(view.setup(), view.setup_row() - 1,
+                                               catalog_entry(view.instance().type_id)) : view.setup().name;
+    c.fit(12, 48, 296, label, c.theme.warning);
+    const auto children = remove ? view.dependent_count() : 0;
+    const auto explanation = children == 1 ? std::string("1 dependent becomes Unassigned.") :
+        children > 1 ? std::to_string(children) + " dependents become Unassigned." :
+        remove ? "Remove from this draft setup." : "Unsaved edits will be lost.";
+    c.fit(12, 67, 296, explanation, c.theme.muted);
+    session_row(c, 91, remove ? "Cancel" : "Keep editing", view.action() == 0);
+    session_row(c, 112, children ? "Remove and unassign" : remove ? "Remove module" : "Discard changes",
+                view.action() == 1);
+    c.footer("F/X Move  Enter Confirm  Esc/Backspace Back");
 }
 
 void draw_sessions(Canvas& c, const SessionView& view)
@@ -220,17 +373,18 @@ void draw_sessions(Canvas& c, const SessionView& view)
     }
     case SessionPage::details: {
         c.text(11, 28, "Session details", c.theme.text, true);
+        c.right(308, 28, "No execution", c.theme.muted);
         c.fit(12, 46, 294, record->name, c.theme.accent, true);
         if (record->instances.empty()) {
-            c.text(12, 65, "Empty template. No modules configured.", c.theme.muted);
+            c.text(12, 62, "Empty template. No modules configured.", c.theme.muted);
         } else {
             const auto count = "Saved instances: " + std::to_string(record->instances.size());
-            c.text(12, 65, count, c.theme.muted);
+            c.text(12, 62, count, c.theme.muted);
         }
-        c.text(12, 80, "Session execution is unavailable.", c.theme.muted);
-        session_row(c, 96, "Rename", view.action() == 0);
-        session_row(c, 114, "Duplicate", view.action() == 1);
-        session_row(c, 132, "Delete", view.action() == 2);
+        session_row(c, 79, "Rename", view.action() == 0);
+        session_row(c, 96, "Duplicate", view.action() == 1);
+        session_row(c, 113, "Delete", view.action() == 2);
+        session_row(c, 130, "Edit setup", view.action() == 3);
         c.footer("F/X  Select    Enter  Open    Esc  Back");
         break;
     }
@@ -259,8 +413,8 @@ void draw_sessions(Canvas& c, const SessionView& view)
         c.fit(12, 130, 296, view.notice().empty() ? "No leading or trailing spaces." : view.notice(),
               view.notice().empty() ? c.theme.muted : c.theme.error);
         c.footer(view.published() ? "Enter  Retry sync     Esc  Reload" :
-                 view.edit() == SessionEdit::duplicate ? "Enter  Duplicate     Esc  Cancel" :
-                 "Enter  Save     Esc  Cancel");
+                 view.edit() == SessionEdit::duplicate ? "Enter Duplicate  Backspace Del  Esc Cancel" :
+                 "Enter Save  Backspace Delete  Esc Cancel");
         break;
     }
     case SessionPage::delete_confirm:
@@ -273,6 +427,23 @@ void draw_sessions(Canvas& c, const SessionView& view)
         c.footer(view.published() ? "Enter  Retry sync     Esc  Reload" :
                  "F/X  Select    Enter  Confirm    Esc  Back");
         break;
+    case SessionPage::setup:
+        draw_setup(c, view);
+        break;
+    case SessionPage::module_picker:
+        c.text(11, 28, "Add module", c.theme.text, true);
+        c.right(308, 28, std::to_string(view.picker_row() + 1) + " / " + std::to_string(modules.size()),
+                c.theme.muted);
+        draw_module_rows(c, view.picker_row(), view.picker_first(), false);
+        c.footer("F/X  Scroll     Enter  Add     Esc  Back");
+        break;
+    case SessionPage::instance_editor:
+        draw_instance(c, view);
+        break;
+    case SessionPage::remove_instance_confirm:
+    case SessionPage::discard_setup_confirm:
+        draw_setup_confirmation(c, view);
+        break;
     }
 }
 
@@ -284,31 +455,8 @@ void draw_catalog(Canvas& c, const App& app)
                   static_cast<int>(modules.size()));
     c.right(309, 28, counter, c.theme.muted);
 
-    for (int row = 0; row < catalog_rows; ++row) {
-        const int index = app.first_module() + row;
-        const int y = 46 + 20 * row;
-        const bool active = index == app.module_index();
-        const auto& module = modules[index];
-        c.box(10, y, 291, 18, active);
-        c.bitmap(16, y + 1, module.icon, active ? c.theme.accent : c.theme.muted);
-        auto label = module.name;
-        constexpr std::string_view brand = "M5Stack ";
-        if (label.substr(0, brand.size()) == brand) {
-            label.remove_prefix(brand.size());
-        }
-        const auto status = module.type == ModuleType::envii ? "Experimental" : module_status;
-        assert(37 + text_width(c.theme.body, label) + 8 < 291 - text_width(c.theme.body, status));
-        c.text(37, y + 1, label, c.theme.text);
-        c.right(291, y + 1, status, c.theme.warning);
-    }
-
-    constexpr int track = 98;
-    constexpr int total = static_cast<int>(modules.size());
-    constexpr int thumb = track * catalog_rows / total;
-    c.fill(306, 46, 3, track, c.theme.line);
-    c.fill(306, 46 + (track - thumb) * app.first_module() / (total - catalog_rows),
-           3, thumb, c.theme.accent);
-    c.footer("F/X  Scroll     Enter  Details     Esc  Back");
+    draw_module_rows(c, app.module_index(), app.first_module(), true);
+    c.footer("F/X Scroll  Enter Open  Esc/Backspace Back");
 }
 
 void draw_details(Canvas& c, const Module& module, EnvRoute chosen)
@@ -750,7 +898,7 @@ void draw_about(Canvas& c)
     c.text(20, 88, "github.com/looden-development/", c.theme.muted);
     c.text(20, 103, "zero-module-lab", c.theme.accent);
     c.text(12, 130, "Independent community project.", c.theme.muted);
-    c.footer("Esc  Home");
+    c.footer("Esc/Backspace  Home");
 }
 
 } // namespace

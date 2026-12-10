@@ -26,6 +26,7 @@ add_library(zml-app STATIC
     src/envii-mock.cpp
     src/icons.cpp
     src/lab-sessions.cpp
+    src/session-builder.cpp
     src/session-store.cpp
     src/session-view.cpp
     src/preferences.cpp

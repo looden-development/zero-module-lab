@@ -37,8 +37,8 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 ```
 
 The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
-appearance combinations, including empty, editor, duplicate, delete and
-storage errors. See the [ENV-II implementation record](ENV-II.md) and
+appearance combinations, including the builder, module picker, instance
+editor and confirmations. See the [ENV-II implementation record](ENV-II.md) and
 [Lab Sessions controls and persistence](LAB-SESSIONS.md).
 
 ### Keyboard and appearance
@@ -48,11 +48,14 @@ storage errors. See the [ENV-II implementation record](ENV-II.md) and
 | F/X (alternatives W/S or Up/Down) | Move the selection up/down or scroll the catalog |
 | Z/C (alternatives A/D or Left/Right) | Change the focused setting left/right |
 | Enter | Open the selection or save the appearance preview |
-| Esc | Back. In Settings, discard changes made since the last save |
+| Esc or Backspace (outside text entry) | Back. In Settings, discard changes made since the last save |
 | 1–6 | Open Modules, Lab Sessions, Bus Diagnostics, Settings, About or Exit in visual Home order |
 
 The primary letter bindings match Zero Performance Manager (ZPM) and work
 without Fn in SDL2 and evdev.
+
+Holding Backspace does not repeat navigation. On Home, both Esc and Backspace
+leave the screen unchanged. Use **6** or choose **Exit** to quit.
 
 In **Modules → Unit ENV-II**, choose **Mock demo**. Enter starts, pauses or
 resumes the demo. Z/C changes the graphed metric and Esc ends the session.
@@ -63,8 +66,8 @@ it and Esc goes back. The desktop and headless GUI use a labelled mock. See
 the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
 
 In **Lab Sessions**, Enter opens a template or edits its name. During text
-entry, letters and digits type instead of navigating. Backspace edits and
-Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
+entry, letters and digits type instead of navigating. Backspace deletes
+characters and Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
 keyboard modifiers, storage and the scope of owner acceptance.
 
 Appearance applies as soon as a setting changes. Enter saves the current
@@ -308,12 +311,36 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
+## ZML-06B owner acceptance
+
+| Scope | Candidate physically tested by the owner | Result |
+| --- | --- | --- |
+| ZML-06BH Session Builder | `6f17f819a79e6058b93811649f0a16350a003db3` | 8/8 PASS |
+| ZML-06B.1 Backspace regression | `1d382c75227a2e15748bd97f9c8a089eeda53af7` (integrated ZML-07AB candidate, 2026-12-10) | 3/3 PASS |
+
+The tested ZML-07AB ARM64 Release binary was 383,128 bytes, with SHA-256
+`136a3cc509f8dd6a255b1520b788c1bf359c20a81e62fe90f51df5f4e21f9de9`.
+The Backspace result covers single-step navigation while held, deletion in the
+name editor, and confirmation when leaving an unsaved setup. It is not a
+physical test of the standalone `d58eeecd1a4d5c0d9d2324617a8dfb6437c353ee`
+build. Source comparison against that build's commit found no changes to the
+SDL or evdev key translation, shared repeat filter, Backspace alias, Home or
+session dispatch, name editor, or unsaved-setup confirmation logic. The owner
+reported no defects or additional UX requests.
+
+This evidence is limited to the tested GUI workflows. It does not verify
+session execution, live peripheral access or electrical compatibility.
+[Session Builder and targeted QA](LAB-SESSIONS.md#zml-06b-owner-qa) ·
+[PR #6](https://github.com/looden-development/zero-module-lab/pull/6)
+
 ## ZML-06A owner acceptance
 
-**ZML-06A — ACCEPTED / READY FOR OWNER MERGE / ACTIVE HARDWARE ACCESS BLOCKED**
+**ZML-06A — ACCEPTED / INTEGRATED / ACTIVE HARDWARE ACCESS BLOCKED**
 
 Acceptance applies to the candidates below. The final acceptance and QA policy
-update changes documentation only. [PR #5](https://github.com/looden-development/zero-module-lab/pull/5)
+update changed documentation only. ZML-06A was integrated at
+`c84d8f013cf37d15a0077b0607169ea2d7ccfb69` and post-merge CI passed.
+[PR #5](https://github.com/looden-development/zero-module-lab/pull/5)
 
 ### ZML-06AV desktop acceptance
 

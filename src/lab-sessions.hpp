@@ -21,11 +21,21 @@ struct PlannedRoute {
     RouteKind kind = RouteKind::unspecified;
     std::string parent_id;
     std::optional<unsigned> channel;
+
+    bool operator==(const PlannedRoute& other) const
+    {
+        return kind == other.kind && parent_id == other.parent_id && channel == other.channel;
+    }
 };
 
 struct ModuleConfiguration {
     std::uint32_t version = 1;
     std::string data;
+
+    bool operator==(const ModuleConfiguration& other) const
+    {
+        return version == other.version && data == other.data;
+    }
 };
 
 struct LabInstance {
@@ -34,6 +44,12 @@ struct LabInstance {
     PlannedRoute route;
     bool required = true;
     ModuleConfiguration configuration;
+
+    bool operator==(const LabInstance& other) const
+    {
+        return id == other.id && type_id == other.type_id && route == other.route &&
+               required == other.required && configuration == other.configuration;
+    }
 };
 
 struct LabSession {
@@ -71,6 +87,7 @@ public:
     SessionInventory load() const;
     SessionResult create(const LabSession& session) const;
     SessionResult rename(const LabSession& original, std::string_view name) const;
+    SessionResult update(const LabSession& original, const LabSession& desired) const;
     SessionResult remove(const LabSession& original) const;
     SessionResult sync() const;
 

@@ -463,9 +463,23 @@ void evdev_editor(const fs::path& directory)
         check(!handle_evdev_key(app, keys, code, 1) && app.wants_text(), "Reject non-text or unsupported input");
     }
     check(app.sessions().name() == "123456fxzcwasd_-", "Unsupported input does not change the draft");
+    check(handle_evdev_key(app, keys, KEY_BACKSPACE, 1) && app.wants_text() &&
+          app.sessions().name() == "123456fxzcwasd_" &&
+          handle_evdev_key(app, keys, KEY_BACKSPACE, 2) && app.wants_text() &&
+          app.sessions().name() == "123456fxzcwasd" &&
+          !handle_evdev_key(app, keys, KEY_BACKSPACE, 0), "Evdev Backspace deletes and repeats only as text editing");
     check(handle_evdev_key(app, keys, KEY_ESC, 1) && handle_evdev_key(app, keys, KEY_ESC, 1) &&
+          app.screen() == Screen::home && !handle_evdev_key(app, keys, KEY_BACKSPACE, 1) &&
           handle_evdev_key(app, keys, KEY_6, 1) && app.screen() == Screen::exit,
           "Evdev shortcut 6 exits only after leaving the editor and returning Home");
+
+    App backspace({});
+    check(handle_evdev_key(backspace, keys, KEY_1, 1) && handle_evdev_key(backspace, keys, KEY_ENTER, 1) &&
+          backspace.screen() == Screen::details && handle_evdev_key(backspace, keys, KEY_BACKSPACE, 1) &&
+          backspace.screen() == Screen::catalog && !handle_evdev_key(backspace, keys, KEY_BACKSPACE, 2) &&
+          !handle_evdev_key(backspace, keys, KEY_BACKSPACE, 0) && backspace.screen() == Screen::catalog &&
+          handle_evdev_key(backspace, keys, KEY_BACKSPACE, 1) && backspace.screen() == Screen::home,
+          "Evdev Backspace moves back once per press, not on repeat or release");
 
     EvdevTextKeys missing((directory / "missing.map").c_str());
     check(missing.error() && missing.update(74, 1).empty(), "Missing map is reported without a punctuation fallback");
@@ -490,6 +504,285 @@ void evdev_editor(const fs::path& directory)
           "Navigation and editor cancellation still work without a vendor map");
 }
 
+void press(App& app, std::initializer_list<Key> keys)
+{
+    for (const auto key : keys) check(app.dispatch(key), "Session Builder handled a focused key");
+}
+
+void open_builder(App& app)
+{
+    press(app, {Key::two, Key::down, Key::enter, Key::down, Key::down, Key::down, Key::enter});
+    check(app.sessions().page() == SessionPage::setup && !app.wants_text(), "Open the saved setup, not text entry");
+}
+
+void setup_focus(App& app, int row)
+{
+    check(app.sessions().page() == SessionPage::setup, "Operate on the builder list");
+    const int current = app.sessions().setup_row();
+    for (int i = std::min(current, row); i < std::max(current, row); ++i) {
+        check(app.dispatch(row < current ? Key::up : Key::down), "Navigate builder list");
+    }
+    check(app.sessions().setup_row() == row, "Target builder row has focus");
+}
+
+void add_module(App& app, std::size_t module)
+{
+    setup_focus(app, 0);
+    press(app, {Key::enter});
+    check(app.sessions().page() == SessionPage::module_picker, "Add opens catalog picker");
+    for (std::size_t i = 0; i < module; ++i) press(app, {Key::down});
+    press(app, {Key::enter});
+    const auto& item = app.sessions().setup().instances.back();
+    check(item.type_id == modules[module].id && item.required && item.route == PlannedRoute{} &&
+          valid_session_id(item.id), "Add selected type with a unique ID, Required and Unassigned");
+}
+
+void edit_module(App& app, int row, InstanceField field)
+{
+    setup_focus(app, row);
+    press(app, {Key::enter});
+    check(app.sessions().page() == SessionPage::instance_editor, "Open selected module editor");
+    for (int i = 0; i < static_cast<int>(field); ++i) press(app, {Key::down});
+}
+
+void setup_save(App& app)
+{
+    setup_focus(app, static_cast<int>(app.sessions().setup().instances.size()) + 1);
+    press(app, {Key::enter});
+}
+
+void builder_back_navigation(const fs::path& directory)
+{
+    const LabSession original{id('a'), "Back navigation", {}};
+    check(SessionStore(directory).create(original) == SessionResult::ok, "Seed a template for back navigation");
+    for (const auto key : {Key::back, Key::backspace}) {
+        App app({}, directory);
+        open_builder(app);
+        add_module(app, 0);
+        const auto draft = app.sessions().setup().instances;
+        edit_module(app, 1, InstanceField::remove);
+        press(app, {Key::enter, Key::down});
+        check(app.sessions().page() == SessionPage::remove_instance_confirm && app.sessions().action() == 1,
+              "Focus destructive removal option");
+        press(app, {key});
+        check(app.sessions().page() == SessionPage::instance_editor && app.sessions().setup().instances == draft,
+              "Esc and Backspace cancel removal without modifying the draft");
+        press(app, {key, key});
+        check(app.sessions().page() == SessionPage::discard_setup_confirm && app.sessions().action() == 0,
+              "Esc and Backspace ask before leaving a dirty setup and default to keep editing");
+        press(app, {Key::down, key});
+        check(app.sessions().page() == SessionPage::setup && app.sessions().setup_dirty() &&
+              app.sessions().setup().instances == draft, "Back from the discard dialog preserves the draft");
+        check_reopen(directory, original);
+    }
+}
+
+void builder(const fs::path& directory)
+{
+    const LabSession original{id('a'), "Builder bench", {}};
+    const SessionStore store(directory);
+    check(store.create(original) == SessionResult::ok, "Existing v1 empty template opens in builder");
+    App app({}, directory);
+    open_builder(app);
+    setup_focus(app, 0);
+    press(app, {Key::enter, Key::down, Key::back});
+    check(app.sessions().setup().instances.empty() && !app.sessions().setup_dirty(),
+          "Cancelling the picker never adds an instance");
+    for (const auto module : {5u, 5u, 0u, 0u, 8u, 11u}) add_module(app, module);
+    check(app.sessions().setup_first() > 0 && app.sessions().setup_dirty(), "Instance list scrolls and shows dirty state");
+    const auto hub = app.sessions().setup().instances[0].id;
+    const auto other_hub = app.sessions().setup().instances[1].id;
+    edit_module(app, 1, InstanceField::route);
+    press(app, {Key::left});
+    check(app.sessions().instance().route == PlannedRoute{RouteKind::parent, other_hub, 0},
+          "Hub can be planned as an I2C child of a different hub");
+    press(app, {Key::back});
+    edit_module(app, 2, InstanceField::route);
+    press(app, {Key::left});
+    check(app.sessions().instance().route.kind == RouteKind::grove, "Self and descendants are not route options");
+    press(app, {Key::back});
+
+    edit_module(app, 3, InstanceField::role);
+    press(app, {Key::right, Key::down, Key::right, Key::right, Key::down, Key::left, Key::down, Key::right});
+    check(!app.sessions().instance().required &&
+          app.sessions().instance().route == PlannedRoute{RouteKind::parent, hub, 5} &&
+          instance_graph(app.sessions().instance()) == EnvMetric::humidity, "Optional ENV-II with CH5 and humidity");
+    press(app, {Key::up, Key::right});
+    check(app.sessions().instance().route.channel == 0, "PaHub numbering wraps between CH0 and CH5");
+    press(app, {Key::left, Key::back});
+    edit_module(app, 4, InstanceField::route);
+    press(app, {Key::left, Key::down, Key::down, Key::left});
+    check(app.sessions().instance().required &&
+          app.sessions().instance().route == PlannedRoute{RouteKind::parent, other_hub, 0} &&
+          instance_graph(app.sessions().instance()) == EnvMetric::pressure, "Second ENV-II has independent settings");
+    press(app, {Key::back});
+    edit_module(app, 5, InstanceField::route);
+    check(!app.dispatch(Key::right) && app.sessions().instance().route.kind == RouteKind::unspecified,
+          "SK6812 RGB is not offered as an I2C child or proven direct connection");
+    press(app, {Key::back});
+    edit_module(app, 6, InstanceField::route);
+    press(app, {Key::right});
+    check(app.sessions().instance().route.kind == RouteKind::ext, "Cap can be marked EXT as an unverified plan");
+    press(app, {Key::back});
+
+    const auto desired = app.sessions().setup();
+    check_reopen(directory, original);
+    setup_save(app);
+    check(app.sessions().page() == SessionPage::details && app.sessions().selected()->id == original.id,
+          "Save topology without renaming or changing session identity");
+    check_reopen(directory, desired);
+    const auto path = directory / (original.id + ".zml");
+    const auto saved_inode = properties(path).st_ino;
+    press(app, {Key::enter});
+    check(app.sessions().setup().instances == desired.instances, "Reopen exact instance identities and configuration");
+    edit_module(app, 3, InstanceField::role);
+    press(app, {Key::left, Key::right, Key::back});
+    check(!app.sessions().setup_dirty(), "Reverting a draft change clears the unsaved indicator");
+    setup_save(app);
+    check(properties(path).st_ino == saved_inode, "Unchanged setup never replaces the file");
+
+    press(app, {Key::enter});
+    edit_module(app, 1, InstanceField::remove);
+    press(app, {Key::enter});
+    check(app.sessions().page() == SessionPage::remove_instance_confirm && app.sessions().dependent_count() == 1,
+          "Remove prompts and reports affected children");
+    press(app, {Key::enter});
+    check(app.sessions().page() == SessionPage::instance_editor && app.sessions().instance().id == hub,
+          "Remove defaults to cancel");
+    press(app, {Key::enter, Key::down, Key::enter});
+    const auto& left = app.sessions().setup().instances;
+    check(left.size() == desired.instances.size() - 1 && left[1].id == desired.instances[2].id &&
+          left[1].route == PlannedRoute{} && left[1].configuration == desired.instances[2].configuration &&
+          left[2] == desired.instances[3], "Remove only the parent, unassign affected child and keep all other data");
+    check_reopen(directory, desired);
+    press(app, {Key::back});
+    check(app.sessions().page() == SessionPage::discard_setup_confirm, "Dirty setup cannot be left without confirmation");
+    press(app, {Key::enter});
+    check(app.sessions().page() == SessionPage::setup && app.sessions().setup_dirty(), "Keep editing is default");
+    press(app, {Key::back, Key::down, Key::enter});
+    check(app.sessions().page() == SessionPage::details && app.sessions().selected()->instances == desired.instances,
+          "Explicit discard preserves the saved setup");
+    press(app, {Key::enter});
+    for (int i = 0; i < 2; ++i) {
+        edit_module(app, 5, InstanceField::remove);
+        press(app, {Key::enter, Key::down, Key::enter});
+    }
+    setup_save(app);
+    auto smaller = desired;
+    smaller.instances.resize(4);
+    check_reopen(directory, smaller);
+}
+
+void builder_limits_and_opaque(const fs::path& directory)
+{
+    const LabSession original{id('a'), "Imported v1 setup", {
+        {id('b'), "m5stack.pahub-2-1", {}, true, {}},
+        {id('c'), "m5stack.env-ii", {RouteKind::parent, id('b'), 15}, false, {42, "graph=pressure"}},
+        {id('d'), "future.device", {RouteKind::grove, {}, {}}, true, {9, std::string("\0raw", 4)}},
+        {id('e'), "m5stack.env-ii", {}, true, {1, "future v1 payload"}},
+    }};
+    const SessionStore store(directory);
+    check(store.create(original) == SessionResult::ok, "Read existing structurally valid legacy routes and payloads");
+    App app({}, directory);
+    open_builder(app);
+    for (const int row : {2, 3, 4}) {
+        edit_module(app, row, InstanceField::graph);
+        check(!instance_graph(app.sessions().instance()) && !app.dispatch(Key::right) &&
+              app.sessions().instance() == original.instances[row - 1], "Unknown settings cannot be overwritten");
+        press(app, {Key::back});
+    }
+    edit_module(app, 2, InstanceField::role);
+    check(!app.sessions().supported_plan(), "Out-of-range legacy plan is not presented as supported");
+    press(app, {Key::right, Key::back});
+    for (std::size_t i = 0; i < modules.size(); ++i) add_module(app, i);
+    setup_focus(app, 0);
+    check(!app.dispatch(Key::enter) && app.sessions().setup().instances.size() == session_instance_limit,
+          "All 12 catalog types are available, but a 17th instance cannot be added");
+    const auto desired = app.sessions().setup();
+    std::set<std::string> ids;
+    for (const auto& item : desired.instances) ids.insert(item.id);
+    check(ids.size() == session_instance_limit && desired.instances[1].required &&
+          desired.instances[1].configuration == original.instances[1].configuration &&
+          desired.instances[1].route == original.instances[1].route &&
+          desired.instances[2] == original.instances[2] && desired.instances[3] == original.instances[3],
+          "Editing the setup preserves legacy routes, configuration and module identity");
+    setup_save(app);
+    check_reopen(directory, desired);
+    press(app, {Key::up, Key::up, Key::enter, Key::enter});
+    const auto* copy = app.sessions().selected();
+    check(copy && copy->id != desired.id && copy->instances.size() == desired.instances.size(),
+          "Duplicate a configured template through the existing workflow");
+    for (std::size_t i = 0; i < copy->instances.size(); ++i) {
+        check(!ids.count(copy->instances[i].id) && copy->instances[i].configuration == desired.instances[i].configuration,
+              "Duplicate remaps IDs and retains all opaque payloads");
+    }
+    check(copy->instances[1].route.parent_id == copy->instances[0].id && copy->instances[1].route.channel == 15,
+          "Duplicate remaps parent reference without rewriting legacy channel");
+}
+
+void builder_save_failures(const fs::path& directory)
+{
+    const LabSession original{id('a'), "Guarded update", {}};
+    const SessionStore store(directory);
+    check(store.create(original) == SessionResult::ok, "Seed guarded update");
+    const auto path = directory / (original.id + ".zml");
+    const auto old_inode = properties(path).st_ino;
+    auto invalid = original;
+    invalid.id = id('b');
+    check(store.update(original, invalid) == SessionResult::invalid, "Update cannot change session identity");
+    invalid = original;
+    invalid.instances.push_back({id('b'), "m5stack.env-ii", {RouteKind::parent, id('c'), 0}, true, {}});
+    check(store.update(original, invalid) == SessionResult::invalid, "Reject dangling reference before publication");
+    invalid.instances[0].route.parent_id = id('b');
+    check(store.update(original, invalid) == SessionResult::invalid, "Reject self-reference before publication");
+    invalid.instances[0].route.parent_id = id('c');
+    invalid.instances.push_back({id('c'), "m5stack.pahub-2-1", {RouteKind::parent, id('b'), 0}, true, {}});
+    check(store.update(original, invalid) == SessionResult::invalid && properties(path).st_ino == old_inode,
+          "Reject cycles without replacing the original");
+
+    App app({}, directory);
+    open_builder(app);
+    add_module(app, 0);
+    const auto desired = app.sessions().setup();
+    storage_fault = StorageFault::file_sync;
+    setup_save(app);
+    check(storage_fault == StorageFault::none && app.sessions().result() == SessionResult::failed &&
+          app.sessions().setup().instances == desired.instances && !app.sessions().published() &&
+          properties(path).st_ino == old_inode, "Pre-publication builder failure retains draft and original inode");
+    check_reopen(directory, original);
+    {
+        const ScopedUmask scoped(0400);
+        storage_fault = StorageFault::directory_sync;
+        press(app, {Key::enter});
+    }
+    check(storage_fault == StorageFault::none && app.sessions().result() == SessionResult::uncertain &&
+          app.sessions().published() && !app.dispatch(Key::up), "Published builder draft is locked for sync retry");
+    check_reopen(directory, desired);
+    const auto new_inode = properties(path).st_ino;
+    storage_fault = StorageFault::directory_sync;
+    press(app, {Key::enter});
+    check(storage_fault == StorageFault::none && app.sessions().published() && properties(path).st_ino == new_inode,
+          "Failed directory-sync retry performs no second publication");
+    press(app, {Key::enter});
+    check(app.sessions().page() == SessionPage::details && properties(path).st_ino == new_inode,
+          "Successful retry exits without republishing");
+    check(store.update(desired, desired) == SessionResult::unchanged &&
+          store.update(original, original) == SessionResult::conflict, "Check staleness even for an unchanged draft");
+
+    App stale({}, directory);
+    open_builder(stale);
+    add_module(stale, 0);
+    auto concurrent = desired;
+    concurrent.instances[0].required = false;
+    check(store.update(desired, concurrent) == SessionResult::ok, "Concurrent same-name update wins");
+    setup_save(stale);
+    check(stale.sessions().result() == SessionResult::conflict && stale.sessions().setup_dirty() &&
+          stale.sessions().setup().instances.size() == 2, "Stale editor retains unsaved edits");
+    check_reopen(directory, concurrent);
+    press(stale, {Key::back, Key::down, Key::enter});
+    check(stale.sessions().selected()->instances == concurrent.instances, "Discard reloads the newer record");
+}
+
 } // namespace
 
 int main()
@@ -503,4 +796,8 @@ int main()
     xdg(temp.path);
     workflows(temp.path / "ui");
     evdev_editor(temp.path);
+    builder(temp.path / "builder");
+    builder_back_navigation(temp.path / "builder-back");
+    builder_limits_and_opaque(temp.path / "builder-opaque");
+    builder_save_failures(temp.path / "builder-storage");
 }

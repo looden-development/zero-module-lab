@@ -216,13 +216,13 @@ SessionResult publish(int root, const std::string& name, std::string_view bytes,
 SessionResult save(const std::filesystem::path& path, const LabSession& desired, const LabSession* original)
 {
     const auto bytes = encode_session(desired);
-    if (!bytes) return SessionResult::invalid;
+    if (!bytes || (original && desired.id != original->id)) return SessionResult::invalid;
     bool missing = false;
     auto root = directory(path, original == nullptr, missing);
     if (!root || flock(root.get(), LOCK_EX | LOCK_NB) != 0) return SessionResult::unavailable;
     if (original) {
         if (!same_record(root.get(), *original)) return SessionResult::conflict;
-        if (desired.name == original->name) return SessionResult::unchanged;
+        if (bytes == encode_session(*original)) return SessionResult::unchanged;
     }
     const auto inventory = enumerate(root.get());
     if (inventory.unavailable) return SessionResult::unavailable;
@@ -267,7 +267,12 @@ SessionResult SessionStore::rename(const LabSession& original, std::string_view 
 {
     auto updated = original;
     updated.name = name;
-    return save(directory_, updated, &original);
+    return update(original, updated);
+}
+
+SessionResult SessionStore::update(const LabSession& original, const LabSession& desired) const
+{
+    return save(directory_, desired, &original);
 }
 
 SessionResult SessionStore::remove(const LabSession& original) const
