@@ -20,6 +20,11 @@ std::optional<EnvMetric> instance_graph(const LabInstance& instance);
 bool supports_led_plan(std::string_view type_id);
 std::optional<int> instance_led_preset(const LabInstance& instance);
 
+struct ExpansionPlan { std::string_view label; std::string value; };
+bool supports_expansion_plan(std::string_view type_id);
+std::optional<ExpansionPlan> instance_expansion_plan(const LabInstance& instance);
+bool change_expansion_plan(LabInstance& instance, int direction);
+
 class SessionView {
 public:
     explicit SessionView(std::filesystem::path path) : store_(std::move(path)) {}

@@ -1,5 +1,9 @@
 #pragma once
 
+#include "unit-i2c-mocks.hpp"
+#include "unit-signal-mocks.hpp"
+#include "unit-radio-mock.hpp"
+
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -10,7 +14,7 @@
 namespace zml {
 
 enum class Key;
-enum class ModuleType { catalog_only, envii, joystick2, scroll, step16, bytebutton, dual_button, rgb };
+enum class ModuleType { catalog_only, envii, joystick2, scroll, step16, bytebutton, dual_button, rgb, pahub, extio, flashlight, infrared, lora };
 
 struct UnitPreset { std::string_view label, token; std::uint32_t color; };
 inline constexpr std::array unit_presets{
@@ -19,13 +23,6 @@ inline constexpr std::array unit_presets{
     UnitPreset{"White", "white", 0xffffff}, UnitPreset{"Amber", "amber", 0xff8000},
 };
 
-// A bounded simulated I2C reply. No filesystem, device handle or bus backend.
-struct UnitReply {
-    std::array<std::uint8_t, 4> bytes{};
-    unsigned size = 0;
-};
-
-struct UnitWrite { std::uint8_t reg; UnitReply payload; };
 UnitWrite joystick_rgb_write(std::uint32_t color);
 UnitWrite scroll_rgb_write(std::uint32_t color);
 
@@ -130,8 +127,6 @@ private:
     std::array<Pixel, leds> pixels_{};
 };
 
-using UnitTime = std::chrono::steady_clock::time_point;
-
 struct DualButtonMock {
     static constexpr int fields = 3;
     struct Button {
@@ -168,7 +163,8 @@ private:
     std::array<std::uint32_t, leds> applied_{};
 };
 
-using UnitMockState = std::variant<JoystickMock, ScrollMock, Step16Mock, ByteButtonMock, DualButtonMock, RgbMock>;
+using UnitMockState = std::variant<JoystickMock, ScrollMock, Step16Mock, ByteButtonMock, DualButtonMock,
+                                   RgbMock, PaHubMock, ExtIoMock, FlashLightMock, InfraredMock, LoraMock>;
 
 class UnitMock {
 public:

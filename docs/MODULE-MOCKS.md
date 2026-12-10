@@ -1,6 +1,7 @@
 # ZML-07AB module mocks
 
-These six modules are **Experimental (mock only)**. Opening a catalog entry
+These six modules are **Experimental (mock only)**. The separate
+[ZML-07CD record](MODULE-MOCKS-07CD.md) covers the remaining five catalog modules. Opening a catalog entry
 shows its details and the live **BLOCKED** label. Enter on **Open MOCK
 diagnostics** opens a fresh simulation. No module activity starts in the
 catalog or details, and Esc or Backspace closes the simulation and drops its

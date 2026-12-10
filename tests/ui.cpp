@@ -113,9 +113,9 @@ void home_and_catalog(const fs::path& config)
         "M5Stack Unit FlashLight AW3641", "M5Stack Unit Infrared", "M5Stack Cap LoRa-1262",
     };
     constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
-        ModuleType::step16, ModuleType::bytebutton, ModuleType::catalog_only, ModuleType::catalog_only,
-        ModuleType::dual_button, ModuleType::rgb, ModuleType::catalog_only, ModuleType::catalog_only,
-        ModuleType::catalog_only};
+        ModuleType::step16, ModuleType::bytebutton, ModuleType::pahub, ModuleType::extio,
+        ModuleType::dual_button, ModuleType::rgb, ModuleType::flashlight, ModuleType::infrared,
+        ModuleType::lora};
     std::set<Icon> icons;
     Frame frame;
     for (int i = 0; i < static_cast<int>(expected.size()); ++i) {
@@ -521,6 +521,9 @@ void builder_appearance(const fs::path& config, const fs::path& screenshots, con
     keys({Key::back, Key::back, Key::down, Key::down, Key::down, Key::enter,
           Key::down, Key::down, Key::down, Key::right});
     capture(SessionPage::instance_editor, "led-plan");
+    keys({Key::back, Key::up, Key::up, Key::up, Key::enter,
+          Key::down, Key::down, Key::down, Key::left});
+    capture(SessionPage::instance_editor, "mask-plan");
 }
 
 void appearances(const fs::path& config, const fs::path& screenshots)
@@ -594,6 +597,23 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                     case ModuleType::bytebutton:
                         press({Key::down, Key::right, Key::enter, Key::down, Key::left, Key::down, Key::right});
                         break;
+                    case ModuleType::pahub:
+                        press({Key::enter, Key::right, Key::right, Key::enter});
+                        break;
+                    case ModuleType::extio:
+                        press({Key::down, Key::right, Key::right, Key::enter, Key::down, Key::right, Key::right,
+                               Key::right, Key::right, Key::right, Key::right, Key::right, Key::right});
+                        break;
+                    case ModuleType::flashlight:
+                        press({Key::down, Key::enter});
+                        break;
+                    case ModuleType::infrared:
+                        press({Key::left, Key::down, Key::down, Key::enter});
+                        break;
+                    case ModuleType::lora:
+                        press({Key::down, Key::down, Key::down, Key::down, Key::enter});
+                        check(app.tick(EnvClock::now() + 300ms), "Render synthetic RX without sleeping");
+                        break;
                     case ModuleType::dual_button:
                         check(app.tick(EnvClock::now() + 1200ms), "Render timed hold without sleeping");
                         break;
@@ -607,6 +627,11 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                     if (!screenshots.empty()) {
                         const auto name = modules[module].id.substr(std::string_view("m5stack.").size());
                         image(screenshots / (prefix + "-mock-" + std::string(name) + ".ppm"), frame);
+                    }
+                    if (type == ModuleType::lora) {
+                        press({Key::down, Key::right});
+                        render(app, frame);
+                        if (!screenshots.empty()) image(screenshots / (prefix + "-mock-lora-gnss.ppm"), frame);
                     }
                     while (app.dispatch(Key::down)) render(app, frame);
                     check(app.dispatch(Key::backspace) && app.screen() == Screen::details && !app.unit_mock(),

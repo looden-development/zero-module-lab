@@ -27,9 +27,13 @@ add_library(zml-app STATIC
     src/icons.cpp
     src/lab-sessions.cpp
     src/session-builder.cpp
+    src/session-module-plans.cpp
     src/session-store.cpp
     src/session-view.cpp
     src/unit-mock.cpp
+    src/unit-i2c-mocks.cpp
+    src/unit-signal-mocks.cpp
+    src/unit-radio-mock.cpp
     src/preferences.cpp
     src/render.cpp
 )
@@ -109,6 +113,11 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     target_link_libraries(zml-unit-mock-tests PRIVATE zml-app)
     add_test(NAME unit_mocks.behavior COMMAND zml-unit-mock-tests)
     set_tests_properties(unit_mocks.behavior PROPERTIES TIMEOUT 15)
+
+    add_executable(zml-unit-expansion-tests tests/unit-expansion.cpp)
+    target_link_libraries(zml-unit-expansion-tests PRIVATE zml-app)
+    add_test(NAME unit_expansion.behavior COMMAND zml-unit-expansion-tests)
+    set_tests_properties(unit_expansion.behavior PROPERTIES TIMEOUT 15)
 
     add_executable(zml-ui-tests tests/ui.cpp)
     target_link_libraries(zml-ui-tests PRIVATE zml-app)

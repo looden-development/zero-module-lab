@@ -237,7 +237,7 @@ bool SessionView::change_instance(InstanceField field, int direction)
         } else if (const auto preset = instance_led_preset(item)) {
             const auto next = advance(*preset, direction, unit_presets.size());
             item.configuration.data = next == 0 ? std::string{} : "led=" + std::string(unit_presets[next].token);
-        } else return false;
+        } else if (!change_expansion_plan(item, direction)) return false;
         break;
     }
     case InstanceField::remove:
