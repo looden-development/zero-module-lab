@@ -114,7 +114,7 @@ void home_and_catalog(const fs::path& config)
     };
     constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
         ModuleType::step16, ModuleType::bytebutton, ModuleType::catalog_only, ModuleType::catalog_only,
-        ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::dual_button, ModuleType::rgb, ModuleType::catalog_only, ModuleType::catalog_only,
         ModuleType::catalog_only};
     std::set<Icon> icons;
     Frame frame;
@@ -570,7 +570,8 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                     check(app.dispatch(Key::enter) && app.screen() == Screen::unit_mock, "Open explicit module mock");
                     render(app, frame);
                     const auto ready = frame;
-                    check(app.dispatch(Key::right), "First mock control changes fixture or output");
+                    check(app.dispatch(type == ModuleType::dual_button ? Key::enter : Key::right),
+                          "First mock control changes fixture or selected output");
                     render(app, frame);
                     check(frame != ready, "Mock interaction redraws the module in each appearance");
                     if (!screenshots.empty()) {

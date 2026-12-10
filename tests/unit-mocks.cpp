@@ -101,6 +101,43 @@ void bytebutton()
           mock.handle(0, -1, false) && mock.pressed() == 0xff, "ByteButton reports lost reads, then recovers with an all-pressed fixture");
 }
 
+void dual_button()
+{
+    using namespace std::chrono_literals;
+    const UnitTime now{10s};
+    DualButtonMock mock;
+    check(!mock.wakeup() && !mock.advance(now) && !mock.handle(3, true, now), "Dual Button waits when idle");
+    check(mock.handle(0, true, now) && mock.buttons()[0].pressed && mock.buttons()[0].count == 1 &&
+          mock.wakeup() == now + 100ms && !mock.advance(now + 50ms), "Dual Button schedules only while held");
+    check(mock.handle(1, true, now + 350ms) && mock.advance(now + 500ms) &&
+          mock.buttons()[0].held == 500ms && mock.buttons()[1].held == 150ms && mock.buttons()[1].count == 1,
+          "Dual Button keeps independent elapsed times when both inputs are held");
+    check(mock.handle(0, true, now + 615ms) && !mock.buttons()[0].pressed && mock.buttons()[0].held == 615ms &&
+          mock.buttons()[1].pressed, "Dual Button records exact hold on release");
+    check(mock.handle(1, true, now + 700ms) && mock.buttons()[1].held == 350ms && !mock.wakeup() &&
+          !mock.advance(now + 1s), "Release of last button cancels timer and preserves counts");
+    check(mock.handle(0, true, now + 1s) && mock.buttons()[0].count == 2 && mock.handle(2, true, now + 2s) &&
+          mock.buttons()[0].count == 0 && mock.buttons()[1].held == 0ms && !mock.wakeup(), "Dual Button reset");
+}
+
+void unit_rgb()
+{
+    RgbMock mock;
+    check(mock.applied() == std::array<std::uint32_t, 3>{} && mock.preview() == 0 &&
+          !mock.handle(2, -1, false), "RGB begins with all LEDs off and clamps at zero");
+    check(mock.handle(1, 1, false) && mock.preset_label() == "Red" && !mock.handle(2, 1, false) &&
+          mock.handle(3, 1, false) && mock.handle(4, 1, false) && mock.channel(1) == 1 &&
+          mock.preview() == 0xff0101 && mock.preset_label() == "Custom" && mock.applied()[0] == 0,
+          "RGB edits independent channels without applying them");
+    check(mock.handle(5, -1, false) && mock.preview() == 0xfe0000 && mock.handle(6, 0, true) &&
+          mock.applied()[0] == 0xfe0000, "RGB previews brightness and applies only on Enter");
+    check(mock.handle(0, -1, false) && mock.led() == 2 && mock.preview() == 0 &&
+          mock.handle(1, -1, false) && mock.handle(6, 0, true) && mock.applied()[1] == 0 &&
+          mock.applied()[2] == 0xff8000, "RGB selects all three LEDs independently");
+    check(mock.handle(7, 0, true) && mock.applied() == std::array<std::uint32_t, 3>{} &&
+          mock.preview() == 0xff8000, "RGB off clears only applied state and retains draft");
+}
+
 void lifecycle()
 {
     App app({});
@@ -113,6 +150,15 @@ void lifecycle()
           app.screen() == Screen::details && app.wait_ms() == -1, "Backspace destroys mock state");
     check(app.dispatch(Key::enter) && std::get<JoystickMock>(app.unit_mock()->state()).scenario() == 0,
           "Reopening starts with fresh state");
+    check(app.dispatch(Key::back) && app.dispatch(Key::back), "Back out to the catalog");
+    while (modules[app.module_index()].type != ModuleType::dual_button) check(app.dispatch(Key::down), "Select Dual Button");
+    using namespace std::chrono_literals;
+    const EnvTime now{10s};
+    check(app.dispatch(Key::enter, now) && app.dispatch(Key::enter, now) && app.wait_ms(now) == -1 &&
+          app.dispatch(Key::enter, now) && app.wait_ms(now) == 100 && !app.tick(now + 99ms) &&
+          app.tick(now + 100ms), "Shared application timer services held Dual Button only");
+    check(app.dispatch(Key::back, now + 120ms) && !app.unit_mock() && app.wait_ms(now + 1s) == -1 &&
+          !app.tick(now + 1s), "Leaving Dual Button cancels all simulated activity");
 }
 }
 
@@ -122,5 +168,7 @@ int main()
     scroll();
     step16();
     bytebutton();
+    dual_button();
+    unit_rgb();
     lifecycle();
 }

@@ -1,6 +1,9 @@
 #include "app.hpp"
 
 #include <algorithm>
+#include <cassert>
+#include <limits>
+#include <type_traits>
 #include <utility>
 
 namespace zml {
@@ -291,14 +294,101 @@ std::uint32_t ByteButtonMock::preview(unsigned led) const
     return scale_rgb(pixels_[led].color, pixels_[led].level, 255);
 }
 
-UnitMock::UnitMock(ModuleType type)
+void DualButtonMock::refresh(UnitTime now)
 {
-    if (type == ModuleType::scroll) state_.emplace<ScrollMock>();
-    else if (type == ModuleType::step16) state_.emplace<Step16Mock>();
-    else if (type == ModuleType::bytebutton) state_.emplace<ByteButtonMock>();
+    next_.reset();
+    for (auto& button : buttons_) {
+        if (!button.pressed) continue;
+        button.held = std::chrono::duration_cast<std::chrono::milliseconds>(now - button.started);
+        next_ = now + std::chrono::milliseconds(100);
+    }
 }
 
-bool UnitMock::handle(Key key)
+bool DualButtonMock::handle(int row, bool enter, UnitTime now)
+{
+    if (!enter || row < 0 || row >= fields) return false;
+    if (row == 2) {
+        buttons_ = {};
+    } else {
+        refresh(now);
+        auto& button = buttons_[row];
+        button.pressed = !button.pressed;
+        if (button.pressed) {
+            button.started = now;
+            if (button.count < std::numeric_limits<std::uint32_t>::max()) ++button.count;
+        }
+    }
+    refresh(now);
+    return true;
+}
+
+bool DualButtonMock::advance(UnitTime now)
+{
+    if (!next_ || now < *next_) return false;
+    refresh(now);
+    return true;
+}
+
+std::uint32_t RgbMock::preview() const { return scale_rgb(draft().color, draft().level, 255); }
+
+int RgbMock::channel(unsigned index) const
+{
+    return index < 3 ? byte(draft().color >> (16 - index * 8)) : 0;
+}
+
+std::string_view RgbMock::preset_label() const
+{
+    for (const auto& preset : unit_presets) if (preset.color == draft().color) return preset.label;
+    return "Custom";
+}
+
+bool RgbMock::handle(int row, int direction, bool enter)
+{
+    auto& pixel = draft_[led_];
+    if (row == 0 && direction) {
+        led_ = cycle(led_, direction, leds);
+    } else if (row == 1 && direction) {
+        const auto preset = std::find_if(unit_presets.begin(), unit_presets.end(),
+                                        [&](const auto& item) { return item.color == pixel.color; });
+        const int from = preset == unit_presets.end() ? 0 : static_cast<int>(preset - unit_presets.begin());
+        pixel.color = unit_presets[cycle(from, direction, unit_presets.size())].color;
+    } else if (row >= 2 && row <= 4 && direction) {
+        const int level = channel(row - 2);
+        const int next = std::clamp(level + direction, 0, 255);
+        if (next == level) return false;
+        const unsigned shift = 8 * (4 - row);
+        pixel.color = (pixel.color & ~(255U << shift)) | (static_cast<unsigned>(next) << shift);
+    } else if (row == 5 && direction) {
+        const int next = std::clamp(pixel.level + direction, 0, 255);
+        if (next == pixel.level) return false;
+        pixel.level = next;
+    } else if (row == 6 && enter) {
+        applied_[led_] = preview();
+    } else if (row == 7 && enter) {
+        applied_.fill(0);
+    } else return false;
+    return true;
+}
+
+namespace {
+UnitMockState make_mock(ModuleType type)
+{
+    switch (type) {
+    case ModuleType::scroll: return ScrollMock{};
+    case ModuleType::step16: return Step16Mock{};
+    case ModuleType::bytebutton: return ByteButtonMock{};
+    case ModuleType::dual_button: return DualButtonMock{};
+    case ModuleType::rgb: return RgbMock{};
+    default:
+        assert(type == ModuleType::joystick2);
+        return JoystickMock{};
+    }
+}
+} // namespace
+
+UnitMock::UnitMock(ModuleType type) : state_(make_mock(type)) {}
+
+bool UnitMock::handle(Key key, UnitTime now)
 {
     const int vertical = key == Key::up ? -1 : key == Key::down ? 1 : 0;
     const int direction = key == Key::left ? -1 : key == Key::right ? 1 : 0;
@@ -307,8 +397,24 @@ bool UnitMock::handle(Key key)
             const int next = std::clamp(row_ + vertical, 0, model.fields - 1);
             return std::exchange(row_, next) != next;
         }
-        return model.handle(row_, direction, key == Key::enter);
+        if constexpr (std::is_same_v<std::decay_t<decltype(model)>, DualButtonMock>) {
+            return model.handle(row_, key == Key::enter, now);
+        } else {
+            return model.handle(row_, direction, key == Key::enter);
+        }
     }, state_);
+}
+
+bool UnitMock::advance(UnitTime now)
+{
+    if (auto* dual = std::get_if<DualButtonMock>(&state_)) return dual->advance(now);
+    return false;
+}
+
+std::optional<UnitTime> UnitMock::wakeup() const
+{
+    if (const auto* dual = std::get_if<DualButtonMock>(&state_)) return dual->wakeup();
+    return {};
 }
 
 } // namespace zml

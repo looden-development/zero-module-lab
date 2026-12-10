@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -9,7 +10,7 @@
 namespace zml {
 
 enum class Key;
-enum class ModuleType { catalog_only, envii, joystick2, scroll, step16, bytebutton };
+enum class ModuleType { catalog_only, envii, joystick2, scroll, step16, bytebutton, dual_button, rgb };
 
 struct UnitPreset { std::string_view label, token; std::uint32_t color; };
 inline constexpr std::array unit_presets{
@@ -129,15 +130,57 @@ private:
     std::array<Pixel, leds> pixels_{};
 };
 
+using UnitTime = std::chrono::steady_clock::time_point;
+
+struct DualButtonMock {
+    static constexpr int fields = 3;
+    struct Button {
+        bool pressed = false;
+        std::uint32_t count = 0;
+        UnitTime started{};
+        std::chrono::milliseconds held{};
+    };
+    bool handle(int row, bool enter, UnitTime now);
+    bool advance(UnitTime now);
+    std::optional<UnitTime> wakeup() const { return next_; }
+    const auto& buttons() const { return buttons_; }
+
+private:
+    void refresh(UnitTime now);
+    std::array<Button, 2> buttons_{};
+    std::optional<UnitTime> next_;
+};
+
+struct RgbMock {
+    static constexpr int fields = 8, leds = 3;
+    struct Pixel { std::uint32_t color = 0; int level = 255; };
+    bool handle(int row, int direction, bool enter);
+    int led() const { return led_; }
+    const Pixel& draft() const { return draft_[led_]; }
+    std::uint32_t preview() const;
+    const auto& applied() const { return applied_; }
+    std::string_view preset_label() const;
+    int channel(unsigned index) const;
+
+private:
+    int led_ = 0;
+    std::array<Pixel, leds> draft_{};
+    std::array<std::uint32_t, leds> applied_{};
+};
+
+using UnitMockState = std::variant<JoystickMock, ScrollMock, Step16Mock, ByteButtonMock, DualButtonMock, RgbMock>;
+
 class UnitMock {
 public:
     explicit UnitMock(ModuleType type);
-    bool handle(Key key);
+    bool handle(Key key, UnitTime now);
+    bool advance(UnitTime now);
+    std::optional<UnitTime> wakeup() const;
     int row() const { return row_; }
     const auto& state() const { return state_; }
 
 private:
-    std::variant<JoystickMock, ScrollMock, Step16Mock, ByteButtonMock> state_;
+    UnitMockState state_;
     int row_ = 0;
 };
 

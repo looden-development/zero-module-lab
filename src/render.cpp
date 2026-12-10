@@ -617,6 +617,48 @@ void draw_unit(Canvas& c, UnitRows& rows, const ByteButtonMock& model)
     rows.row(4, "LED level", std::to_string(model.pixel().level));
 }
 
+void draw_unit(Canvas& c, UnitRows& rows, const DualButtonMock& model)
+{
+    constexpr std::array<std::string_view, 2> tags{"Red", "Blue"};
+    const auto& buttons = model.buttons();
+    for (unsigned i = 0; i < buttons.size(); ++i) {
+        const auto& button = buttons[i];
+        const int y = 55 + i * 41;
+        c.text(18, y, tags[i], button.pressed ? c.theme.accent : c.theme.muted, true);
+        c.right(118, y + 1, button.count <= 99999 ? std::to_string(button.count) : "99k+", c.theme.text);
+        const auto tenths = button.held.count() / 100;
+        const auto duration = tenths < 100000 ? std::to_string(tenths / 10) + "." +
+                                               std::to_string(tenths % 10) + " s" : "9999 s+";
+        c.text(18, y + 19, duration, c.theme.text);
+        rows.row(i, tags[i], button.pressed ? "Pressed" : "Released");
+    }
+    rows.row(2, "Reset stats", "Enter");
+    c.text(136, 110, "Counts + hold by ZML", c.theme.muted);
+    c.text(136, 130, "Enter toggles input", c.theme.muted);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const RgbMock& model)
+{
+    c.text(18, 55, "SIM applied", c.theme.muted);
+    for (int i = 0; i < RgbMock::leds; ++i) {
+        const int x = 16 + i * 35;
+        c.box(x, 74, 30, 26, i == model.led());
+        c.text(x + 11, 72, std::to_string(i + 1), c.theme.text);
+        unit_lamp(c, x + 3, 89, 24, model.applied()[i]);
+    }
+    c.text(18, 108, "Draft preview", c.theme.muted);
+    unit_lamp(c, 18, 128, 99, model.preview());
+    rows.row(0, "LED", std::to_string(model.led() + 1));
+    rows.row(1, "Preset", model.preset_label());
+    rows.row(2, "Red", std::to_string(model.channel(0)));
+    rows.row(3, "Green", std::to_string(model.channel(1)));
+    rows.row(4, "Blue", std::to_string(model.channel(2)));
+    rows.row(5, "Brightness", std::to_string(model.draft().level));
+    rows.row(6, "Apply LED", "Enter");
+    rows.row(7, "All off", "Enter");
+    c.text(136, 133, "One LED per apply", c.theme.muted);
+}
+
 void draw_unit_mock(Canvas& c, const App& app)
 {
     const auto& module = modules[app.module_index()];
