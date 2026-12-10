@@ -35,12 +35,43 @@ LoRa bandwidth plan. IR has no saved setting. These are offline values in
 configuration version 1. They are never applied to a mock or a device.
 [Record format and opaque payload preservation](LAB-SESSIONS.md#expansion-plans-zml-07cd)
 
+## Cardputer Zero owner acceptance
+
+On 2026-12-10 the owner reported **10/10 HUMAN QA PASS** on the physical
+Cardputer Zero mock GUI using candidate `55d9c19fa94b7fc845433f9cebe1a5d5f8b59d72`.
+The ARM64 Release binary was 387,192 bytes with SHA-256
+`f0aac33986c7fb89d7a470f68f8dde9dba2331e96c44c6398b2c93cc5e56e312`.
+
+| Mock-GUI check | Owner result |
+| --- | --- |
+| MOCK lifecycle | PASS |
+| PaHub v2.1 | PASS |
+| EXT.IO2 outputs | PASS |
+| EXT.IO2 ADC | PASS |
+| FlashLight | PASS |
+| Infrared | PASS |
+| LoRa-1262 radio | PASS |
+| LoRa-1262 GNSS | PASS |
+| Lab Sessions configuration | PASS |
+| UI and readability | PASS |
+
+Separately, **APPLaunch restoration, LCD and keyboard passed**. No defects
+or additional UX requests were reported. Previous owner acceptance records
+remain valid for their tested candidates and scopes.
+
+All twelve original catalog modules now have functional mocks with accepted
+mock-GUI workflows. The results verify only tested software and GUI behavior,
+not physical peripheral support, electrical compatibility or output activation.
+All twelve modules remain **Experimental (mock only)**.
+[Candidate and handoff record](BUILD.md#zml-07cd-owner-acceptance)
+
 ## Combined owner checklist
 
 Use a disposable XDG profile. On Cardputer Zero use the authorized owner-only
 mock-GUI procedure with all external modules disconnected and no Cap attached.
-The 07AB, Session Builder and Foundation acceptance results stand. Record
-PASS, FAIL or NOT OBSERVED for these changed areas only.
+This is the checklist used for the acceptance above. For future authorized
+checks, record PASS, FAIL or NOT OBSERVED. Reuse earlier accepted evidence
+for unchanged behavior rather than repeating prior checklists.
 
 1. Open a new module detail, confirm live access is **BLOCKED** and enter its
    **MOCK** explicitly. Change a value, leave and reopen to check fresh state.
@@ -66,5 +97,5 @@ PASS, FAIL or NOT OBSERVED for these changed areas only.
 10. Check readability, focus and clipping on the target display in an alternate
     skin or mode. On exit check APPLaunch restoration, LCD and keyboard.
 
-Mock-GUI owner acceptance is pending. A pass will verify the tested software
-and GUI, never live peripheral access or module compatibility.
+The completed mock-GUI acceptance verifies the tested software and GUI only,
+never live peripheral access or module compatibility.

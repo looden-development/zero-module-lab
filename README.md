@@ -20,7 +20,7 @@ ZML-03H.1 navigation are **Hardware Verified** for the tested Cardputer Zero
 configuration and behaviors. ZML-03 is integrated. The ZML-04B mock passed
 owner acceptance on desktop (16/16) and Cardputer Zero (22/22) and is integrated
 through PR #3. ENV-II remains **Experimental (mock only)**. Live Grove
-is blocked. The other 11 modules remain **Planned**.
+is blocked. At the ZML-04B milestone, the other 11 modules were **Planned**.
 [CLI physical acceptance record](docs/BUILD.md#zml-02h-physical-acceptance)
 [GUI physical acceptance record](docs/BUILD.md#zml-03h-physical-gui-acceptance)
 [Targeted hardware regression record](docs/BUILD.md#zml-03h1-targeted-hardware-regression)
@@ -60,8 +60,12 @@ hardware access remains blocked.
 [Owner acceptance and official sources](docs/MODULE-MOCKS.md#cardputer-zero-owner-acceptance)
 
 ZML-07CD completes mock coverage with PaHub v2.1, EXT.IO2, FlashLight, Unit IR
-and Cap LoRa-1262. All twelve modules are **Experimental (mock only)**.
-[Variants, simulator limits and owner checklist](docs/MODULE-MOCKS-07CD.md)
+and Cap LoRa-1262. The owner reported **10/10 PASS** on the Cardputer Zero
+mock GUI on 2026-12-10, with APPLaunch restoration also passing. All twelve
+original catalog modules have functional mocks and accepted mock-GUI workflows;
+they remain **Experimental (mock only)**. No physical peripheral communication,
+electrical compatibility or output activation has been verified by this batch.
+[Owner acceptance, variants and simulator limits](docs/MODULE-MOCKS-07CD.md#cardputer-zero-owner-acceptance)
 
 ## Build and test
 

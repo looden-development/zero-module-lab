@@ -313,6 +313,36 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
+## ZML-07CD owner acceptance
+
+**ZML-07CD — ACCEPTED / ACTIVE HARDWARE ACCESS BLOCKED**
+
+On 2026-12-10 the owner reported **10/10 PASS** for the mock GUI on physical
+Cardputer Zero hardware. APPLaunch restoration, LCD and built-in keyboard
+operation after exit also passed. No defects or additional UX requests were
+reported.
+
+| Field | Physically tested artifact |
+| --- | --- |
+| Commit | `55d9c19fa94b7fc845433f9cebe1a5d5f8b59d72` |
+| Build | Cardputer Zero ARM64 Release |
+| Size | 387,192 bytes |
+| SHA-256 | `f0aac33986c7fb89d7a470f68f8dde9dba2331e96c44c6398b2c93cc5e56e312` |
+
+For this candidate, native Debug and Release CTest passed 11/11 each; ARM64
+cross-build and ELF checks passed. The implementation report also recorded
+ARM64 QEMU 10/10 PASS. All three required GitHub checks passed on push and PR.
+[Candidate push CI](https://github.com/looden-development/zero-module-lab/actions/runs/48617849246) ·
+[Candidate PR CI](https://github.com/looden-development/zero-module-lab/actions/runs/48618062330)
+
+The original twelve-module catalog now has complete functional mock coverage.
+The acceptance covers the tested GUI and simulated behavior only, not physical
+peripheral communication, electrical compatibility or physical output activation.
+All twelve modules remain **Experimental (mock only)**. Earlier acceptance
+records remain valid within their original tested scopes.
+[Per-check acceptance record](MODULE-MOCKS-07CD.md#cardputer-zero-owner-acceptance) ·
+[PR #8](https://github.com/looden-development/zero-module-lab/pull/8)
+
 ## ZML-07AB owner acceptance
 
 **ZML-07AB — ACCEPTED / INTEGRATED / ACTIVE HARDWARE ACCESS BLOCKED**
