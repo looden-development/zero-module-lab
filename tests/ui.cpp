@@ -112,6 +112,10 @@ void home_and_catalog(const fs::path& config)
         "M5Stack Unit EXT.IO2", "M5Stack Unit Dual Button", "M5Stack Unit RGB",
         "M5Stack Unit FlashLight AW3641", "M5Stack Unit Infrared", "M5Stack Cap LoRa-1262",
     };
+    constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
+        ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::catalog_only};
     std::set<Icon> icons;
     Frame frame;
     for (int i = 0; i < static_cast<int>(expected.size()); ++i) {
@@ -124,11 +128,10 @@ void home_and_catalog(const fs::path& config)
         const auto& module = modules[i];
         check(module.name == expected[i] && !module.description.empty(), "Catalog content");
         check(module.icon != Icon{} && icons.insert(module.icon).second, "Nonempty distinct icon");
-        check(module.type == (i == 0 ? ModuleType::envii : ModuleType::catalog_only),
-              "Only ENV-II has a testable module type");
+        check(module.type == expected_types[i], "Only implemented modules have a test action");
         check(app.dispatch(Key::enter) && app.screen() == Screen::details, "Enter opens module details");
         render(app, frame);
-        if (i != 0) {
+        if (module.type == ModuleType::catalog_only) {
             check(!app.dispatch(Key::enter) && !app.dispatch(Key::right) && app.screen() == Screen::details,
                   "Planned module detail provides no test action");
         }
@@ -561,6 +564,22 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                 render(app, frame);
                 if (skin == 0 && mode == 0 && !screenshots.empty() && (module == 0 || module == 9)) {
                     image(screenshots / (module == 0 ? "module-detail.ppm" : "module-detail-flashlight.ppm"), frame);
+                }
+                const auto type = modules[module].type;
+                if (type != ModuleType::catalog_only && type != ModuleType::envii) {
+                    check(app.dispatch(Key::enter) && app.screen() == Screen::unit_mock, "Open explicit module mock");
+                    render(app, frame);
+                    const auto ready = frame;
+                    check(app.dispatch(Key::right), "First mock control changes fixture or output");
+                    render(app, frame);
+                    check(frame != ready, "Mock interaction redraws the module in each appearance");
+                    if (!screenshots.empty()) {
+                        const auto name = modules[module].id.substr(std::string_view("m5stack.").size());
+                        image(screenshots / (prefix + "-mock-" + std::string(name) + ".ppm"), frame);
+                    }
+                    while (app.dispatch(Key::down)) render(app, frame);
+                    check(app.dispatch(Key::backspace) && app.screen() == Screen::details && !app.unit_mock(),
+                          "Mock returns to details and releases runtime state");
                 }
                 app.dispatch(Key::back);
                 app.dispatch(Key::down);

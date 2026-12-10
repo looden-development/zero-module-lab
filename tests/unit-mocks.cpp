@@ -1,0 +1,85 @@
+#include "app.hpp"
+
+#include <cstdlib>
+#include <iostream>
+
+namespace {
+using namespace zml;
+
+void check(bool condition, const char* message)
+{
+    if (condition) return;
+    std::cerr << message << '\n';
+    std::exit(1);
+}
+
+void joystick()
+{
+    const auto sample = decode_joystick({{0x34, 0x12, 0xcd, 0xab}, 4}, {{0}, 1});
+    check(sample && sample->x == 0x1234 && sample->y == 0xabcd && sample->pressed,
+          "Joystick unsigned little endian and active-low button");
+    check(!decode_joystick({{}, 3}, {{0}, 1}) && !decode_joystick({{}, 4}, {{2}, 1}),
+          "Joystick rejects incomplete axes and invalid button");
+    check(joystick_percent(0) == -100 && joystick_percent(32768) == 0 && joystick_percent(65535) == 100,
+          "Normalize joystick independently of raw reading");
+    const auto color = joystick_rgb_write(0x123456);
+    check(color.reg == 0x30 && color.payload.size == 4 &&
+          color.payload.bytes == std::array<std::uint8_t, 4>{0x56, 0x34, 0x12, 0}, "Joystick BGR reserved-byte frame");
+    JoystickMock mock;
+    check(mock.reading()->x == 32768 && !mock.reading()->pressed, "Joystick starts centered and released");
+    for (int i = 0; i < 4; ++i) {
+        check(mock.handle(0, 1, false) && mock.reading(), "Joystick moves to documented extreme");
+        const auto axis = i < 2 ? mock.reading()->x : mock.reading()->y;
+        check(axis == (i % 2 ? 65535 : 0), "Joystick reaches both extremes on both axes");
+    }
+    check(mock.handle(1, 0, true) && mock.reading()->pressed && mock.handle(2, 1, false) &&
+          mock.color() == 0xff0000, "Joystick toggles button and previews color");
+    check(mock.handle(0, 1, false) && !mock.reading() && !mock.handle(2, 1, false), "Joystick shows fault without stale sample");
+    check(mock.handle(0, 1, false) && mock.reading()->x == 32768, "Joystick recovers");
+}
+
+void scroll()
+{
+    check(decode_scroll_count({{0x00, 0x80}, 2}) == -32768 &&
+          decode_scroll_count({{0xff, 0x7f}, 2}) == 32767 && !decode_scroll_count({{}, 1}),
+          "Scroll signed little endian and short reply");
+    const auto color = scroll_rgb_write(0x123456);
+    check(color.reg == 0x30 && color.payload.size == 4 &&
+          color.payload.bytes == std::array<std::uint8_t, 4>{0, 0x12, 0x34, 0x56}, "Scroll reserved byte followed by RGB");
+    ScrollMock mock;
+    check(mock.handle(0, 1, false) && mock.position() == 32767 &&
+          mock.handle(1, 1, false) && mock.position() == -32768 && mock.movement() == 1,
+          "Scroll positive rollover retains positive movement");
+    check(mock.handle(1, -1, false) && mock.position() == 32767 && mock.movement() == -1,
+          "Scroll reverse rollover retains negative movement");
+    check(mock.handle(2, 0, true) && mock.pressed() && mock.movement() == 0,
+          "Scroll active-low button and read-cleared delta");
+    check(mock.handle(3, 0, true) && mock.position() == 0 && mock.movement() == 0,
+          "Scroll reset clears count and delta");
+    check(mock.handle(4, -1, false) && mock.color() == 0xff8000, "Scroll RGB channel order");
+    check(mock.handle(0, -1, false) && mock.handle(0, -1, false) && !mock.position() &&
+          !mock.handle(1, 1, false) && mock.handle(0, 1, false) && mock.position() == 0,
+          "Scroll read failure is explicit and recoverable");
+}
+
+void lifecycle()
+{
+    App app({});
+    check(app.dispatch(Key::one) && app.dispatch(Key::down) && app.dispatch(Key::enter) &&
+          app.screen() == Screen::details && !app.unit_mock() && app.wait_ms() == -1,
+          "Catalog details allocate no mock and schedule no work");
+    check(app.dispatch(Key::enter) && app.unit_mock() && app.wait_ms() == -1 && !app.tick(),
+          "Explicitly open input-driven mock");
+    check(app.dispatch(Key::right) && app.dispatch(Key::backspace) && !app.unit_mock() &&
+          app.screen() == Screen::details && app.wait_ms() == -1, "Backspace destroys mock state");
+    check(app.dispatch(Key::enter) && std::get<JoystickMock>(app.unit_mock()->state()).scenario() == 0,
+          "Reopening starts with fresh state");
+}
+}
+
+int main()
+{
+    joystick();
+    scroll();
+    lifecycle();
+}

@@ -224,7 +224,7 @@ void draw_module_rows(Canvas& c, int selected, int first, bool show_status)
         c.box(10, y, 291, 18, active);
         c.bitmap(16, y + 1, module.icon, active ? c.theme.accent : c.theme.muted);
         const auto label = without_prefix(module.name, "M5Stack ");
-        const auto status = module.type == ModuleType::envii ? "Experimental" : module_status;
+        const auto status = module.type != ModuleType::catalog_only ? "Experimental" : module_status;
         const int room = show_status ? 246 - text_width(c.theme.body, status) : 254;
         c.fit(37, y + 1, room, label, c.theme.text);
         if (show_status) c.right(291, y + 1, status, c.theme.warning);
@@ -474,12 +474,104 @@ void draw_details(Canvas& c, const Module& module, EnvRoute chosen)
         c.footer("F/X Select   Enter Open   Esc Back");
         return;
     }
+    if (module.type != ModuleType::catalog_only) {
+        c.text(37, 49, "Experimental / Mock only", c.theme.warning);
+        c.box(10, 70, 300, 28, true);
+        c.text(20, 75, "Open MOCK diagnostics", c.theme.text, true);
+        c.box(10, 105, 300, 28);
+        c.text(20, 110, "Live access", c.theme.text, true);
+        c.right(297, 111, "BLOCKED", c.theme.error);
+        c.footer("Enter Open MOCK   Esc/Backspace Back");
+        return;
+    }
     c.text(37, 49, module_status, c.theme.warning);
     c.box(10, 70, 300, 68);
     c.text(20, 74, "Intended function", c.theme.muted);
     c.text(20, 90, module.description, c.theme.text);
     c.text(20, 115, module_limitation, c.theme.muted);
     c.footer("Esc  Module catalog");
+}
+
+// Use the catalog/theme primitives and keep all diagnostics within the shared frame.
+class UnitRows {
+public:
+    UnitRows(Canvas& canvas, int focus) : c(canvas), focus_(focus), first_(std::max(0, focus - 4)) {}
+    void row(int index, std::string_view label, std::string_view value)
+    {
+        if (index < first_ || index >= first_ + 5) return;
+        const int y = 52 + (index - first_) * 17;
+        c.box(132, y, 178, 17, index == focus_);
+        const int space = std::max(54, 163 - text_width(c.theme.body, value));
+        c.fit(138, y, space, label, c.theme.text);
+        c.right(304, y, value, index == focus_ ? c.theme.accent : c.theme.muted);
+    }
+
+private:
+    Canvas& c;
+    int focus_, first_;
+};
+
+void unit_lamp(Canvas& c, int x, int y, int w, std::uint32_t color)
+{
+    c.fill(x, y, w, 10, c.theme.line);
+    c.fill(x + 1, y + 1, w - 2, 8, color);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const JoystickMock& model)
+{
+    const auto& reading = model.reading();
+    const int x = reading ? joystick_percent(reading->x) : 0;
+    const int y = reading ? joystick_percent(reading->y) : 0;
+    if (reading) {
+        c.fill(38, 57, 55, 55, c.theme.line);
+        c.fill(39, 58, 53, 53, c.theme.background);
+        c.line(39, 84, 91, 84, c.theme.line);
+        c.line(65, 58, 65, 110, c.theme.line);
+        c.fill(62 + x / 4, 81 + y / 4, 7, 7, c.theme.accent, 3);
+        c.text(17, 113, "X raw " + std::to_string(reading->x), c.theme.text);
+        c.text(17, 129, "Y raw " + std::to_string(reading->y), c.theme.text);
+        c.fit(136, 111, 170, "Display " + std::to_string(x) + "% / " + std::to_string(y) + "%", c.theme.muted);
+        unit_lamp(c, 137, 133, 34, model.color());
+    } else {
+        c.text(18, 83, "No sample", c.theme.error);
+        c.text(136, 111, "MOCK short read", c.theme.error);
+    }
+    rows.row(0, "Scenario", JoystickMock::scenarios[model.scenario()]);
+    rows.row(1, "Button", !reading ? "--" : reading->pressed ? "Pressed" : "Released");
+    rows.row(2, "LED preset", unit_presets[model.preset()].label);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const ScrollMock& model)
+{
+    const auto position = model.position();
+    if (position) {
+        c.text(18, 57, "Signed count", c.theme.muted);
+        c.text(18, 76, std::to_string(*position), c.theme.text, true);
+        const int move = model.movement();
+        c.text(18, 100, move > 0 ? "CW +1" : move < 0 ? "CCW -1" : "No movement", c.theme.accent);
+        unit_lamp(c, 18, 130, 46, model.color());
+    } else {
+        c.text(18, 66, "No sample", c.theme.error);
+        c.text(18, 89, "Short read", c.theme.error);
+    }
+    rows.row(0, "Scenario", ScrollMock::scenarios[model.scenario()]);
+    rows.row(1, "Rotate", "Z / C");
+    rows.row(2, "Button", !position ? "--" : model.pressed() ? "Pressed" : "Released");
+    rows.row(3, "Reset count", "Enter");
+    rows.row(4, "LED preset", unit_presets[model.preset()].label);
+}
+
+void draw_unit_mock(Canvas& c, const App& app)
+{
+    const auto& module = modules[app.module_index()];
+    const auto& mock = *app.unit_mock();
+    c.bitmap(11, 28, module.icon, c.theme.accent);
+    c.fit(34, 28, 228, module.name, c.theme.text, true);
+    c.right(309, 28, "MOCK", c.theme.warning);
+    c.box(10, 52, 116, 95);
+    UnitRows rows(c, mock.row());
+    std::visit([&](const auto& model) { draw_unit(c, rows, model); }, mock.state());
+    c.footer("F/X Focus  Z/C Change  Enter Act  Esc Back");
 }
 
 void draw_env_graph(Canvas& c, const EnvSession& session, EnvMetric metric)
@@ -920,6 +1012,7 @@ void render(const App& app, Frame& frame)
     case Screen::catalog: draw_catalog(c, app); break;
     case Screen::details: draw_details(c, modules[app.module_index()], app.env_route_choice()); break;
     case Screen::envii: draw_envii(c, app); break;
+    case Screen::unit_mock: draw_unit_mock(c, app); break;
     case Screen::diagnostics: draw_diagnostics(c, app.diagnostics()); break;
     case Screen::sessions: draw_sessions(c, app.sessions()); break;
     case Screen::settings: draw_settings(c, app); break;

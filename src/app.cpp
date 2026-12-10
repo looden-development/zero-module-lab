@@ -184,6 +184,9 @@ bool App::dispatch(Key key, EnvTime now)
         if (screen_ == Screen::envii) {
             env_session_.stop();
             screen_ = Screen::details;
+        } else if (screen_ == Screen::unit_mock) {
+            unit_mock_.reset();
+            screen_ = Screen::details;
         } else {
             screen_ = screen_ == Screen::details ? Screen::catalog : Screen::home;
         }
@@ -198,6 +201,12 @@ bool App::dispatch(Key key, EnvTime now)
     if (screen_ == Screen::details && modules[module_].type == ModuleType::envii) {
         return handle_env_details(key);
     }
+    if (screen_ == Screen::details && modules[module_].type != ModuleType::catalog_only && key == Key::enter) {
+        unit_mock_.emplace(modules[module_].type);
+        screen_ = Screen::unit_mock;
+        return true;
+    }
+    if (screen_ == Screen::unit_mock) return unit_mock_->handle(key);
     if (screen_ == Screen::envii) {
         return handle_env(key, now);
     }

@@ -3,6 +3,7 @@
 #include "bus-diagnostics.hpp"
 #include "envii.hpp"
 #include "session-view.hpp"
+#include "unit-mock.hpp"
 
 #include <array>
 #include <cstdint>
@@ -35,7 +36,6 @@ bool save_preferences(const std::filesystem::path& file, Preferences prefs);
 
 using Icon = std::array<std::uint16_t, 16>;
 
-enum class ModuleType { catalog_only, envii };
 
 struct Module {
     std::string_view id;
@@ -50,7 +50,7 @@ inline constexpr std::string_view module_status = "Planned";
 inline constexpr std::string_view module_limitation = "Electrical and protocol checks pending.";
 
 enum class Key { none, up, down, left, right, enter, back, one, two, three, four, five, six, backspace };
-enum class Screen { home, catalog, details, sessions, envii, diagnostics, settings, about, exit };
+enum class Screen { home, catalog, details, sessions, envii, unit_mock, diagnostics, settings, about, exit };
 struct HomeItem {
     Screen screen;
     std::string_view label;
@@ -103,6 +103,7 @@ public:
     EnvRoute env_route_choice() const { return env_route_choice_; }
     EnvMetric env_metric() const { return env_metric_; }
     const EnvSession& env_session() const { return env_session_; }
+    const std::optional<UnitMock>& unit_mock() const { return unit_mock_; }
     const BusView& diagnostics() const { return diagnostics_; }
     void use_device_metadata() { diagnostics_.use_device_metadata(); }
     bool take_bus_request() { return diagnostics_.take_request(); }
@@ -128,6 +129,7 @@ private:
     EnvSession env_session_{env_mock_};
     EnvRoute env_route_choice_ = EnvRoute::mock;
     EnvMetric env_metric_ = EnvMetric::temperature;
+    std::optional<UnitMock> unit_mock_;
     BusProvider bus_fixture_;
     BusView diagnostics_;
     SessionView sessions_;
