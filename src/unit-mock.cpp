@@ -383,6 +383,7 @@ UnitMockState make_mock(ModuleType type)
     case ModuleType::extio: return ExtIoMock{};
     case ModuleType::flashlight: return FlashLightMock{};
     case ModuleType::infrared: return InfraredMock{};
+    case ModuleType::lora: return LoraMock{};
     default:
         assert(type == ModuleType::joystick2);
         return JoystickMock{};
@@ -404,7 +405,7 @@ bool UnitMock::handle(Key key, UnitTime now)
         using Model = std::decay_t<decltype(model)>;
         if constexpr (std::is_same_v<Model, DualButtonMock>) {
             return model.handle(row_, key == Key::enter, now);
-        } else if constexpr (std::is_same_v<Model, FlashLightMock>) {
+        } else if constexpr (std::is_same_v<Model, FlashLightMock> || std::is_same_v<Model, LoraMock>) {
             return model.handle(row_, direction, key == Key::enter, now);
         } else {
             return model.handle(row_, direction, key == Key::enter);
@@ -416,6 +417,7 @@ bool UnitMock::advance(UnitTime now)
 {
     if (auto* dual = std::get_if<DualButtonMock>(&state_)) return dual->advance(now);
     if (auto* flash = std::get_if<FlashLightMock>(&state_)) return flash->advance(now);
+    if (auto* radio = std::get_if<LoraMock>(&state_)) return radio->advance(now);
     return false;
 }
 
@@ -423,6 +425,7 @@ std::optional<UnitTime> UnitMock::wakeup() const
 {
     if (const auto* dual = std::get_if<DualButtonMock>(&state_)) return dual->wakeup();
     if (const auto* flash = std::get_if<FlashLightMock>(&state_)) return flash->wakeup();
+    if (const auto* radio = std::get_if<LoraMock>(&state_)) return radio->wakeup();
     return {};
 }
 

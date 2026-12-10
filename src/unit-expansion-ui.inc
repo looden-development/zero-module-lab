@@ -128,3 +128,42 @@ void draw_unit(Canvas& c, UnitRows& rows, const InfraredMock& model)
     rows.row(3, "Clear capture", "Enter");
     rows.row(4, "Reset", "Enter");
 }
+
+void draw_unit(Canvas& c, UnitRows& rows, const LoraMock& model)
+{
+    const auto radio = model.radio();
+    const auto fix = model.gnss();
+    const auto stats = model.counters();
+    constexpr std::array<std::string_view, 7> states{
+        "Radio idle", "TX pending", "RX pending", "TX complete", "RX complete", "RX timeout", "RX error"};
+    if (rows.focus() == 5) {
+        c.text(17, 55, "SIM GNSS", c.theme.accent);
+        c.text(17, 73, fix ? "Fix" : "No fix", c.theme.text);
+        if (fix) {
+            c.text(17, 91, "Lat " + std::string(fix->latitude), c.theme.text);
+            c.text(17, 107, "Lon " + std::string(fix->longitude), c.theme.text);
+            c.text(17, 126, "Sats " + std::to_string(fix->satellites), c.theme.muted);
+        }
+    } else {
+        const bool error = radio == LoraMock::Radio::rx_error || radio == LoraMock::Radio::timeout;
+        c.text(17, 55, states[static_cast<unsigned>(radio)], error ? c.theme.error : c.theme.accent);
+        c.fit(17, 73, 105, "TX " + std::to_string(stats.tx) + " RX " + std::to_string(stats.rx), c.theme.text);
+        c.fit(17, 89, 105, "TO " + std::to_string(stats.timeouts) + " Err " + std::to_string(stats.errors), c.theme.muted);
+        if (const auto packet = model.packet()) {
+            c.text(17, 105, "RSSI " + std::to_string(packet->rssi) + " dBm", c.theme.text);
+            c.text(17, 122, "SNR " + std::to_string(packet->snr) + " dB", c.theme.muted);
+        } else if (radio == LoraMock::Radio::tx_pending || radio == LoraMock::Radio::tx_done) {
+            c.text(17, 105, "ZML-TX 01", c.theme.text);
+        } else if (model.wakeup()) c.text(17, 105, "Fixture wait", c.theme.muted);
+    }
+    rows.row(0, "LoRa BW", std::to_string(model.bandwidth()) + " kHz");
+    rows.row(1, "Spreading factor", std::to_string(model.spreading_factor()));
+    rows.row(2, "RX fixture", LoraMock::rx_fixtures[model.fixture()]);
+    rows.row(3, "Simulate TX", "Enter");
+    rows.row(4, "Simulate RX", "Enter");
+    rows.row(5, "GNSS fixture", fix ? "Fix" : "No fix");
+    rows.row(6, "Reset mock", "Enter");
+    if (rows.focus() == 5) c.text(136, 135, "Synthetic position", c.theme.muted);
+    else if (const auto packet = model.packet()) c.text(136, 135, "SIM " + std::string(packet->text), c.theme.muted);
+    else c.text(136, 135, "Synthetic radio data", c.theme.muted);
+}

@@ -32,6 +32,7 @@ add_library(zml-app STATIC
     src/unit-mock.cpp
     src/unit-i2c-mocks.cpp
     src/unit-signal-mocks.cpp
+    src/unit-radio-mock.cpp
     src/preferences.cpp
     src/render.cpp
 )

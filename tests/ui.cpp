@@ -115,7 +115,7 @@ void home_and_catalog(const fs::path& config)
     constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
         ModuleType::step16, ModuleType::bytebutton, ModuleType::pahub, ModuleType::extio,
         ModuleType::dual_button, ModuleType::rgb, ModuleType::flashlight, ModuleType::infrared,
-        ModuleType::catalog_only};
+        ModuleType::lora};
     std::set<Icon> icons;
     Frame frame;
     for (int i = 0; i < static_cast<int>(expected.size()); ++i) {
@@ -607,6 +607,10 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                     case ModuleType::infrared:
                         press({Key::left, Key::down, Key::down, Key::enter});
                         break;
+                    case ModuleType::lora:
+                        press({Key::down, Key::down, Key::down, Key::down, Key::enter});
+                        check(app.tick(EnvClock::now() + 300ms), "Render synthetic RX without sleeping");
+                        break;
                     case ModuleType::dual_button:
                         check(app.tick(EnvClock::now() + 1200ms), "Render timed hold without sleeping");
                         break;
@@ -620,6 +624,11 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                     if (!screenshots.empty()) {
                         const auto name = modules[module].id.substr(std::string_view("m5stack.").size());
                         image(screenshots / (prefix + "-mock-" + std::string(name) + ".ppm"), frame);
+                    }
+                    if (type == ModuleType::lora) {
+                        press({Key::down, Key::right});
+                        render(app, frame);
+                        if (!screenshots.empty()) image(screenshots / (prefix + "-mock-lora-gnss.ppm"), frame);
                     }
                     while (app.dispatch(Key::down)) render(app, frame);
                     check(app.dispatch(Key::backspace) && app.screen() == Screen::details && !app.unit_mock(),

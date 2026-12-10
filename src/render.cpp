@@ -501,6 +501,8 @@ public:
     {
         scroll_thumb(c, 315, 52, 85, count, 5, first_);
     }
+    int focus() const { return focus_; }
+
     void row(int index, std::string_view label, std::string_view value)
     {
         if (index < first_ || index >= first_ + 5) return;

@@ -114,6 +114,46 @@ void flash_lifecycle()
           app.wait_ms(now) == 220 && app.dispatch(Key::backspace, now) && !app.unit_mock() &&
           app.wait_ms(now) == -1 && !app.tick(now + 1s), "Leaving flash mock cancels its one-shot deadline");
 }
+void lora()
+{
+    using namespace std::chrono_literals;
+    const UnitTime now{10s};
+    LoraMock mock;
+    check(!mock.wakeup() && !mock.gnss() && !mock.packet() && mock.bandwidth() == 125 &&
+          !mock.handle(1, -1, false, now), "LoRa starts idle at a bounded profile without a synthetic fix");
+    check(mock.handle(0, -1, false, now) && mock.bandwidth() == 500, "Wrap only through listed bandwidths");
+    for (int i = 7; i < 12; ++i) check(mock.handle(1, 1, false, now), "Increase simulated SF");
+    check(mock.spreading_factor() == 12 && !mock.handle(1, 1, false, now), "Clamp SF at supported subset limits");
+    check(mock.handle(3, 0, true, now) && mock.radio() == LoraMock::Radio::tx_pending && !mock.handle(4, 0, true, now) &&
+          !mock.handle(0, 1, false, now) && mock.handle(5, 1, false, now) && mock.gnss()->satellites == 8 &&
+          mock.gnss()->longitude == "-45.6789" && !mock.advance(now + 249ms) && mock.advance(now + 250ms) &&
+          mock.counters().tx == 1 && !mock.wakeup(), "TX timing does not control synthetic GNSS");
+    check(mock.handle(4, 0, true, now + 1s) && mock.advance(now + 1250ms) && mock.packet() &&
+          mock.packet()->rssi == -83 && mock.packet()->snr == 7 && mock.counters().rx == 1, "RX exposes one synthetic packet");
+    check(mock.handle(2, 1, false, now + 2s) && mock.handle(4, 0, true, now + 2s) && !mock.packet() &&
+          !mock.advance(now + 2999ms) && mock.advance(now + 3s) && mock.counters().timeouts == 1 &&
+          mock.radio() == LoraMock::Radio::timeout, "Timeout is distinct, bounded and clears stale metrics");
+    check(mock.handle(2, 1, false, now + 4s) && mock.handle(4, 0, true, now + 4s) &&
+          mock.advance(now + 4250ms) && mock.counters().errors == 1 && !mock.packet() &&
+          mock.radio() == LoraMock::Radio::rx_error && mock.handle(2, 1, false, now + 5s) &&
+          mock.handle(4, 0, true, now + 5s) && mock.advance(now + 5250ms) && mock.counters().rx == 2,
+          "RX error does not create packets and a subsequent clean receive works");
+    check(mock.handle(4, 0, true, now + 6s) && mock.handle(6, 0, true, now + 6s) && !mock.gnss() && !mock.packet() &&
+          !mock.advance(now + 7s) && mock.counters().rx == 0, "Reset cancels RX and clears bounded state");
+}
+
+void radio_lifecycle()
+{
+    using namespace std::chrono_literals;
+    const EnvTime now{1s};
+    App app({});
+    check(app.dispatch(Key::one), "Open mock catalog");
+    while (modules[app.module_index()].type != ModuleType::lora) check(app.dispatch(Key::down), "Find LoRa cap");
+    check(app.dispatch(Key::enter, now) && app.dispatch(Key::enter, now) && app.wait_ms(now) == -1, "LoRa idle has no timer");
+    for (int i = 0; i < 4; ++i) check(app.dispatch(Key::down, now), "Focus receive action");
+    check(app.dispatch(Key::enter, now) && app.wait_ms(now) == 250 && app.dispatch(Key::back, now) &&
+          !app.unit_mock() && app.wait_ms(now) == -1 && !app.tick(now + 1s), "Leaving LoRa cancels pending mock RX");
+}
 } // namespace
 
 int main()
@@ -122,4 +162,6 @@ int main()
     extio();
     signals();
     flash_lifecycle();
+    lora();
+    radio_lifecycle();
 }

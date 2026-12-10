@@ -2,6 +2,7 @@
 
 #include "unit-i2c-mocks.hpp"
 #include "unit-signal-mocks.hpp"
+#include "unit-radio-mock.hpp"
 
 #include <array>
 #include <chrono>
@@ -13,7 +14,7 @@
 namespace zml {
 
 enum class Key;
-enum class ModuleType { catalog_only, envii, joystick2, scroll, step16, bytebutton, dual_button, rgb, pahub, extio, flashlight, infrared };
+enum class ModuleType { catalog_only, envii, joystick2, scroll, step16, bytebutton, dual_button, rgb, pahub, extio, flashlight, infrared, lora };
 
 struct UnitPreset { std::string_view label, token; std::uint32_t color; };
 inline constexpr std::array unit_presets{
@@ -162,7 +163,8 @@ private:
     std::array<std::uint32_t, leds> applied_{};
 };
 
-using UnitMockState = std::variant<JoystickMock, ScrollMock, Step16Mock, ByteButtonMock, DualButtonMock, RgbMock, PaHubMock, ExtIoMock, FlashLightMock, InfraredMock>;
+using UnitMockState = std::variant<JoystickMock, ScrollMock, Step16Mock, ByteButtonMock, DualButtonMock,
+                                   RgbMock, PaHubMock, ExtIoMock, FlashLightMock, InfraredMock, LoraMock>;
 
 class UnitMock {
 public:
