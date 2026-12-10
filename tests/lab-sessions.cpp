@@ -673,6 +673,49 @@ void builder(const fs::path& directory)
     check_reopen(directory, smaller);
 }
 
+void builder_led_plans(const fs::path& directory)
+{
+    constexpr std::array<std::string_view, 6> types{"m5stack.joystick2", "m5stack.scroll", "m5stack.step16",
+        "m5stack.bytebutton", "m5stack.rgb", "m5stack.rgb"};
+    LabSession original{id('a'), "LED plans", {}};
+    for (std::size_t i = 0; i < types.size(); ++i) {
+        original.instances.push_back({id("bcdef2"[i]), std::string(types[i]), {}, true, {}});
+    }
+    original.instances.push_back({id('8'), "m5stack.rgb", {}, true, {42, "opaque mode"}});
+    original.instances.push_back({id('9'), "m5stack.bytebutton", {}, true, {1, "led=future"}});
+    original.instances.push_back({id('0'), "future.led", {}, true, {1, "led=blue"}});
+    original.instances.push_back({id('1'), "m5stack.dual-button", {}, true, {}});
+    check(SessionStore(directory).create(original) == SessionResult::ok, "Seed supported and opaque plans");
+    auto expected = original;
+    App app({}, directory);
+    open_builder(app);
+    for (int i = 0; i < 6; ++i) {
+        edit_module(app, i + 1, InstanceField::setting);
+        check(instance_led_preset(app.sessions().instance()) == 0, "Empty v1 plan defaults to Off");
+        press(app, {i == 5 ? Key::left : Key::right});
+        expected.instances[i].configuration.data = i == 5 ? "led=amber" : "led=red";
+        press(app, {Key::back});
+    }
+    for (int row = 7; row <= 10; ++row) {
+        edit_module(app, row, InstanceField::setting);
+        check(!instance_led_preset(app.sessions().instance()) && !app.dispatch(Key::right),
+              "Unsupported versions, payloads, and types cannot be overwritten by the LED editor");
+        press(app, {Key::back});
+    }
+    check_reopen(directory, original);
+    setup_save(app);
+    check_reopen(directory, expected);
+    App reopened({}, directory);
+    open_builder(reopened);
+    edit_module(reopened, 6, InstanceField::setting);
+    check(instance_led_preset(reopened.sessions().instance()) == 5 && !reopened.unit_mock(),
+          "Reopened plan is per-instance and never creates standalone module activity");
+    press(reopened, {Key::right, Key::back});
+    setup_save(reopened);
+    expected.instances[5].configuration.data.clear();
+    check_reopen(directory, expected);
+}
+
 void builder_limits_and_opaque(const fs::path& directory)
 {
     const LabSession original{id('a'), "Imported v1 setup", {
@@ -686,7 +729,7 @@ void builder_limits_and_opaque(const fs::path& directory)
     App app({}, directory);
     open_builder(app);
     for (const int row : {2, 3, 4}) {
-        edit_module(app, row, InstanceField::graph);
+        edit_module(app, row, InstanceField::setting);
         check(!instance_graph(app.sessions().instance()) && !app.dispatch(Key::right) &&
               app.sessions().instance() == original.instances[row - 1], "Unknown settings cannot be overwritten");
         press(app, {Key::back});
@@ -798,6 +841,7 @@ int main()
     evdev_editor(temp.path);
     builder(temp.path / "builder");
     builder_back_navigation(temp.path / "builder-back");
+    builder_led_plans(temp.path / "builder-led-plans");
     builder_limits_and_opaque(temp.path / "builder-opaque");
     builder_save_failures(temp.path / "builder-storage");
 }

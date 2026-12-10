@@ -112,6 +112,10 @@ void home_and_catalog(const fs::path& config)
         "M5Stack Unit EXT.IO2", "M5Stack Unit Dual Button", "M5Stack Unit RGB",
         "M5Stack Unit FlashLight AW3641", "M5Stack Unit Infrared", "M5Stack Cap LoRa-1262",
     };
+    constexpr std::array expected_types{ModuleType::envii, ModuleType::joystick2, ModuleType::scroll,
+        ModuleType::step16, ModuleType::bytebutton, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::dual_button, ModuleType::rgb, ModuleType::catalog_only, ModuleType::catalog_only,
+        ModuleType::catalog_only};
     std::set<Icon> icons;
     Frame frame;
     for (int i = 0; i < static_cast<int>(expected.size()); ++i) {
@@ -124,11 +128,10 @@ void home_and_catalog(const fs::path& config)
         const auto& module = modules[i];
         check(module.name == expected[i] && !module.description.empty(), "Catalog content");
         check(module.icon != Icon{} && icons.insert(module.icon).second, "Nonempty distinct icon");
-        check(module.type == (i == 0 ? ModuleType::envii : ModuleType::catalog_only),
-              "Only ENV-II has a testable module type");
+        check(module.type == expected_types[i], "Only implemented modules have a test action");
         check(app.dispatch(Key::enter) && app.screen() == Screen::details, "Enter opens module details");
         render(app, frame);
-        if (i != 0) {
+        if (module.type == ModuleType::catalog_only) {
             check(!app.dispatch(Key::enter) && !app.dispatch(Key::right) && app.screen() == Screen::details,
                   "Planned module detail provides no test action");
         }
@@ -488,6 +491,7 @@ void builder_appearance(const fs::path& config, const fs::path& screenshots, con
          {1, "graph=humidity"}},
         {std::string(32, 'd'), "m5stack.env-ii", {RouteKind::parent, std::string(32, 'b'), 5}, false,
          {1, "graph=pressure"}},
+        {std::string(32, 'e'), "m5stack.rgb", {}, true, {1, "led=blue"}},
     }};
     const auto directory = temp.path / "sessions";
     check(SessionStore(directory).create(example) == SessionResult::ok, "Build renderer fixture for planned setup");
@@ -507,13 +511,16 @@ void builder_appearance(const fs::path& config, const fs::path& screenshots, con
     capture(SessionPage::instance_editor, "instance");
     keys({Key::back});
     capture(SessionPage::setup, "setup");
-    keys({Key::down, Key::down});
+    keys({Key::down, Key::down, Key::down});
     capture(SessionPage::setup, "save");
-    keys({Key::up, Key::up});
+    keys({Key::up, Key::up, Key::up});
     keys({Key::back});
     capture(SessionPage::discard_setup_confirm, "discard");
     keys({Key::back, Key::up, Key::enter, Key::down, Key::down, Key::down, Key::down, Key::enter});
     capture(SessionPage::remove_instance_confirm, "remove");
+    keys({Key::back, Key::back, Key::down, Key::down, Key::down, Key::enter,
+          Key::down, Key::down, Key::down, Key::right});
+    capture(SessionPage::instance_editor, "led-plan");
 }
 
 void appearances(const fs::path& config, const fs::path& screenshots)
@@ -561,6 +568,49 @@ void appearances(const fs::path& config, const fs::path& screenshots)
                 render(app, frame);
                 if (skin == 0 && mode == 0 && !screenshots.empty() && (module == 0 || module == 9)) {
                     image(screenshots / (module == 0 ? "module-detail.ppm" : "module-detail-flashlight.ppm"), frame);
+                }
+                const auto type = modules[module].type;
+                if (type != ModuleType::catalog_only && type != ModuleType::envii) {
+                    check(app.dispatch(Key::enter) && app.screen() == Screen::unit_mock, "Open explicit module mock");
+                    render(app, frame);
+                    const auto ready = frame;
+                    check(app.dispatch(type == ModuleType::dual_button ? Key::enter : Key::right),
+                          "First mock control changes fixture or selected output");
+                    render(app, frame);
+                    check(frame != ready, "Mock interaction redraws the module in each appearance");
+                    const auto press = [&](std::initializer_list<Key> keys) {
+                        for (const auto key : keys) check(app.dispatch(key), "Drive appearance mock fixture");
+                    };
+                    switch (type) {
+                    case ModuleType::joystick2:
+                        press({Key::down, Key::enter, Key::down, Key::right});
+                        break;
+                    case ModuleType::scroll:
+                        press({Key::down, Key::right, Key::down, Key::down, Key::down, Key::left, Key::up, Key::up, Key::up});
+                        break;
+                    case ModuleType::step16:
+                        press({Key::left, Key::left, Key::down, Key::down, Key::down, Key::right});
+                        break;
+                    case ModuleType::bytebutton:
+                        press({Key::down, Key::right, Key::enter, Key::down, Key::left, Key::down, Key::right});
+                        break;
+                    case ModuleType::dual_button:
+                        check(app.tick(EnvClock::now() + 1200ms), "Render timed hold without sleeping");
+                        break;
+                    case ModuleType::rgb:
+                        press({Key::down, Key::right, Key::down, Key::down, Key::down, Key::down, Key::down,
+                               Key::enter, Key::up, Key::up, Key::up, Key::up, Key::up, Key::right});
+                        break;
+                    default: break;
+                    }
+                    render(app, frame);
+                    if (!screenshots.empty()) {
+                        const auto name = modules[module].id.substr(std::string_view("m5stack.").size());
+                        image(screenshots / (prefix + "-mock-" + std::string(name) + ".ppm"), frame);
+                    }
+                    while (app.dispatch(Key::down)) render(app, frame);
+                    check(app.dispatch(Key::backspace) && app.screen() == Screen::details && !app.unit_mock(),
+                          "Mock returns to details and releases runtime state");
                 }
                 app.dispatch(Key::back);
                 app.dispatch(Key::down);

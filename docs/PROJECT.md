@@ -35,7 +35,8 @@ settings. Physical hardware access requires separate authorization.
 | ZML-04B: ENV-II Mock Vertical Slice | SHT30/BMP280 protocol logic, mock measurements and graph | Owner acceptance complete and integrated through PR #3. ENV-II remains Experimental (mock only). [Acceptance record](BUILD.md#zml-04b-owner-acceptance) |
 | ZML-05: Safe Bus Diagnostics | Manual metadata-only I2C, SPI, UART and Grove/EXT inventory | Owner acceptance complete on desktop and Cardputer Zero. Hardware Verified for the tested configuration and observed metadata-only behavior. Integrated through PR #4. [Acceptance record](BUILD.md#zml-05-owner-acceptance) |
 | ZML-06A: Lab Sessions Foundation | Manage named templates and persist versioned module-instance configuration and planned routes | Integrated through PR #5, with post-merge CI passed. Owner accepted ZML-06A.3 on Cardputer Zero (49/49). Hardware Verified for the tested workflows with private tmpfs storage. [Acceptance record](BUILD.md#zml-06a-owner-acceptance) |
-| ZML-06B: Session Builder | Edit multiple instances, offline route plans and per-instance ENV-II default graphs in existing templates | Owner accepted ZML-06BH (8/8) and the ZML-06B.1 Backspace regression on the integrated ZML-07AB candidate (3/3). No session execution, physical detection or active peripheral access. [Acceptance and tested candidates](BUILD.md#zml-06b-owner-acceptance) |
+| ZML-06B: Session Builder | Edit multiple instances, offline route plans and per-instance ENV-II default graphs in existing templates | Integrated through PR #6 with post-merge CI passed. Owner accepted ZML-06BH (8/8) and the ZML-06B.1 Backspace regression on the integrated ZML-07AB candidate (3/3). No session execution, physical detection or active peripheral access. [Acceptance and tested candidates](BUILD.md#zml-06b-owner-acceptance) |
+| ZML-07AB: Module Expansion | Six interactive module mock diagnostics with five types of offline LED preset plans | Cardputer Zero mock-GUI owner acceptance passed 9/9. APPLaunch restoration passed. Ready for owner merge in PR #7. The seven implemented modules remain Experimental (mock only), with active hardware access blocked. [Owner acceptance](MODULE-MOCKS.md#cardputer-zero-owner-acceptance) |
 
 The remaining inventory is outside the initial implementation milestone. Later
 phases require separate authorization.
@@ -112,14 +113,14 @@ official documentation before implementation.
 | Module | Planned functionality | Support |
 | --- | --- | --- |
 | M5Stack Unit ENV-II | Temperature, humidity and pressure | Experimental (mock only, live hardware blocked) |
-| M5Stack Unit Joystick2 | X/Y axes, button and RGB | Planned |
-| M5Stack Unit Scroll | Encoder, button and RGB | Planned |
-| M5Stack Unit Step16 | Rotary position and display | Planned |
-| M5Stack Unit ByteButton | Buttons and RGB LEDs | Planned |
+| M5Stack Unit Joystick2 | X/Y axes, button and RGB | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit Scroll | Encoder, button and RGB | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit Step16 | Rotary position and display | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit ByteButton | Buttons and RGB LEDs | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit PaHub v2.1 | I2C channel management | Planned |
 | M5Stack Unit EXT.IO2 | GPIO, ADC and PWM | Planned |
-| M5Stack Unit Dual Button | Digital input testing | Planned |
-| M5Stack Unit RGB | RGB LED control | Planned |
+| M5Stack Unit Dual Button | Digital input testing | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit RGB | RGB LED control | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit FlashLight AW3641 | Light control | Planned |
 | M5Stack Unit Infrared | IR diagnostics | Planned |
 | M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Planned |

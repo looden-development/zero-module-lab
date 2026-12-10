@@ -224,7 +224,7 @@ void draw_module_rows(Canvas& c, int selected, int first, bool show_status)
         c.box(10, y, 291, 18, active);
         c.bitmap(16, y + 1, module.icon, active ? c.theme.accent : c.theme.muted);
         const auto label = without_prefix(module.name, "M5Stack ");
-        const auto status = module.type == ModuleType::envii ? "Experimental" : module_status;
+        const auto status = module.type != ModuleType::catalog_only ? "Experimental" : module_status;
         const int room = show_status ? 246 - text_width(c.theme.body, status) : 254;
         c.fit(37, y + 1, room, label, c.theme.text);
         if (show_status) c.right(291, y + 1, status, c.theme.warning);
@@ -318,11 +318,13 @@ void draw_instance(Canvas& c, const SessionView& view)
     if (const auto graph = instance_graph(instance)) {
         const auto value = *graph == EnvMetric::temperature ? "Temperature" :
                            *graph == EnvMetric::humidity ? "Humidity" : "Pressure";
-        session_row(c, 98, "Default graph", active(InstanceField::graph), value);
+        session_row(c, 98, "Default graph", active(InstanceField::setting), value);
+    } else if (const auto preset = instance_led_preset(instance)) {
+        session_row(c, 98, "LED preset plan", active(InstanceField::setting), unit_presets[*preset].label);
     } else {
-        const auto info = module && module->type == ModuleType::envii ?
+        const auto info = (module && module->type == ModuleType::envii) || supports_led_plan(instance.type_id) ?
                           "Unsupported settings kept" : "Settings not available";
-        session_row(c, 98, info, active(InstanceField::graph), {}, nullptr, false);
+        session_row(c, 98, info, active(InstanceField::setting), {}, nullptr, false);
     }
     session_row(c, 115, "Remove module", active(InstanceField::remove));
     c.text(12, 133, "Plans only. No hardware access.", c.theme.muted);
@@ -474,12 +476,211 @@ void draw_details(Canvas& c, const Module& module, EnvRoute chosen)
         c.footer("F/X Select   Enter Open   Esc Back");
         return;
     }
+    if (module.type != ModuleType::catalog_only) {
+        c.text(37, 49, "Experimental / Mock only", c.theme.warning);
+        c.box(10, 70, 300, 28, true);
+        c.text(20, 75, "Open MOCK diagnostics", c.theme.text, true);
+        c.box(10, 105, 300, 28);
+        c.text(20, 110, "Live access", c.theme.text, true);
+        c.right(297, 111, "BLOCKED", c.theme.error);
+        c.footer("Enter Open MOCK   Esc/Backspace Back");
+        return;
+    }
     c.text(37, 49, module_status, c.theme.warning);
     c.box(10, 70, 300, 68);
     c.text(20, 74, "Intended function", c.theme.muted);
     c.text(20, 90, module.description, c.theme.text);
     c.text(20, 115, module_limitation, c.theme.muted);
     c.footer("Esc  Module catalog");
+}
+
+// Use the catalog/theme primitives and keep all diagnostics within the shared frame.
+class UnitRows {
+public:
+    UnitRows(Canvas& canvas, int focus, int count) : c(canvas), focus_(focus), first_(std::max(0, focus - 4))
+    {
+        scroll_thumb(c, 315, 52, 85, count, 5, first_);
+    }
+    void row(int index, std::string_view label, std::string_view value)
+    {
+        if (index < first_ || index >= first_ + 5) return;
+        const int y = 52 + (index - first_) * 17;
+        c.box(132, y, 178, 17, index == focus_);
+        const int space = std::max(54, 163 - text_width(c.theme.body, value));
+        c.fit(138, y, space, label, c.theme.text);
+        c.right(304, y, value, index == focus_ ? c.theme.accent : c.theme.muted);
+    }
+
+private:
+    Canvas& c;
+    int focus_, first_;
+};
+
+void unit_lamp(Canvas& c, int x, int y, int w, std::uint32_t color)
+{
+    c.fill(x, y, w, 10, c.theme.line);
+    c.fill(x + 1, y + 1, w - 2, 8, color);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const JoystickMock& model)
+{
+    const auto& reading = model.reading();
+    const int x = reading ? joystick_percent(reading->x) : 0;
+    const int y = reading ? joystick_percent(reading->y) : 0;
+    if (reading) {
+        c.fill(38, 57, 55, 55, c.theme.line);
+        c.fill(39, 58, 53, 53, c.theme.background);
+        c.line(39, 84, 91, 84, c.theme.line);
+        c.line(65, 58, 65, 110, c.theme.line);
+        c.fill(62 + x / 4, 81 + y / 4, 7, 7, c.theme.accent, 3);
+        c.text(17, 113, "X raw " + std::to_string(reading->x), c.theme.text);
+        c.text(17, 129, "Y raw " + std::to_string(reading->y), c.theme.text);
+        c.fit(136, 111, 170, "Display " + std::to_string(x) + "% / " + std::to_string(y) + "%", c.theme.muted);
+        unit_lamp(c, 137, 133, 34, model.color());
+    } else {
+        c.text(18, 83, "No sample", c.theme.error);
+        c.text(136, 111, "MOCK short read", c.theme.error);
+    }
+    rows.row(0, "Scenario", JoystickMock::scenarios[model.scenario()]);
+    rows.row(1, "Button", !reading ? "--" : reading->pressed ? "Pressed" : "Released");
+    rows.row(2, "LED preset", unit_presets[model.preset()].label);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const ScrollMock& model)
+{
+    const auto position = model.position();
+    if (position) {
+        c.text(18, 57, "Signed count", c.theme.muted);
+        c.text(18, 76, std::to_string(*position), c.theme.text, true);
+        const int move = model.movement();
+        c.text(18, 100, move > 0 ? "CW +1" : move < 0 ? "CCW -1" : "No movement", c.theme.accent);
+        unit_lamp(c, 18, 130, 46, model.color());
+    } else {
+        c.text(18, 66, "No sample", c.theme.error);
+        c.text(18, 89, "Short read", c.theme.error);
+    }
+    rows.row(0, "Scenario", ScrollMock::scenarios[model.scenario()]);
+    rows.row(1, "Rotate", "Z / C");
+    rows.row(2, "Button", !position ? "--" : model.pressed() ? "Pressed" : "Released");
+    rows.row(3, "Reset count", "Enter");
+    rows.row(4, "LED preset", unit_presets[model.preset()].label);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const Step16Mock& model)
+{
+    constexpr std::array<int, 16> dial_x{0, 9, 16, 21, 22, 21, 16, 9, 0, -9, -16, -21, -22, -21, -16, -9};
+    const auto position = model.position();
+    for (unsigned i = 0; i < dial_x.size(); ++i) {
+        const int x = 42 + dial_x[i];
+        const int y = 81 + dial_x[(i + 12) % 16];
+        c.fill(x - 1, y - 1, 3, 3, i == position ? c.theme.accent : c.theme.line);
+    }
+    c.line(42, 81, 42 + dial_x[position] * 3 / 4, 81 + dial_x[(position + 12) % 16] * 3 / 4, c.theme.accent);
+    // Seven-segment panel dimming is a software preview, not measured luminance.
+    constexpr std::array<int, 7> sx{79, 99, 99, 79, 75, 75, 79}, sy{60, 64, 82, 98, 82, 64, 79};
+    const auto segments = model.display() ? step16_segments(position) : 0;
+    const auto mix = [&](Color color, unsigned level) {
+        const auto channel = [&](unsigned shift) {
+            const auto base = (c.theme.panel >> shift) & 255U;
+            const auto lit = (color >> shift) & 255U;
+            return (base * (100 - level) + lit * level) / 100;
+        };
+        return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+    };
+    const auto unlit = mix(c.theme.line, 28);
+    const auto level_color = mix(c.theme.accent, model.display_level());
+    for (int i = 0; i < 7; ++i) {
+        const bool horizontal = i == 0 || i == 3 || i == 6;
+        c.fill(sx[i], sy[i], horizontal ? 20 : 4, horizontal ? 4 : 15,
+               segments & (1 << i) ? level_color : unlit);
+    }
+    const std::string hex = std::string("0x") + "0123456789ABCDEF"[position];
+    c.text(18, 109, std::to_string(position) + " / " + hex, c.theme.text);
+    c.text(18, 127, "LED", c.theme.muted);
+    unit_lamp(c, 56, 130, 48, model.indicator());
+    rows.row(0, "Position", hex);
+    rows.row(1, "Display", model.display() ? "On" : "Off");
+    rows.row(2, "Display level", std::to_string(model.display_level()) + "%");
+    rows.row(3, "LED preset", unit_presets[model.preset()].label);
+    rows.row(4, "LED level", std::to_string(model.led_level()) + "%");
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const ByteButtonMock& model)
+{
+    const auto mask = model.pressed();
+    for (int i = 0; i < ByteButtonMock::buttons; ++i) {
+        const int x = 16 + (i % 4) * 26, y = 57 + (i / 4) * 30;
+        const bool pressed = mask && (*mask & (1U << i));
+        c.box(x, y, 22, 17, i == model.button());
+        c.text(x + 7, y, std::to_string(i), pressed ? c.theme.accent : c.theme.muted);
+        if (pressed) c.fill(x + 3, y + 3, 3, 10, c.theme.accent);
+        if (model.changed() & (1U << i)) c.fill(x + 16, y + 3, 3, 10, c.theme.warning);
+        unit_lamp(c, x, y + 18, 22, mask ? model.preview(i) : 0);
+    }
+    c.text(17, 119, mask ? "LED 8" : "No reply", mask ? c.theme.muted : c.theme.error);
+    if (mask) unit_lamp(c, 76, 122, 34, model.preview(8));
+    rows.row(0, "Fixture", ByteButtonMock::scenarios[model.scenario()]);
+    rows.row(1, "Button", std::to_string(model.button()) + (!mask ? " --" : (*mask & (1U << model.button())) ? " Down" : " Up"));
+    rows.row(2, "User LED", std::to_string(model.led()));
+    rows.row(3, "LED preset", unit_presets[model.pixel().preset].label);
+    rows.row(4, "LED level", std::to_string(model.pixel().level));
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const DualButtonMock& model)
+{
+    constexpr std::array<std::string_view, 2> tags{"Red", "Blue"};
+    const auto& buttons = model.buttons();
+    for (unsigned i = 0; i < buttons.size(); ++i) {
+        const auto& button = buttons[i];
+        const int y = 55 + i * 41;
+        c.text(18, y, tags[i], button.pressed ? c.theme.accent : c.theme.muted, true);
+        c.right(118, y + 1, button.count <= 99999 ? std::to_string(button.count) : "99k+", c.theme.text);
+        const auto tenths = button.held.count() / 100;
+        const auto duration = tenths < 100000 ? std::to_string(tenths / 10) + "." +
+                                               std::to_string(tenths % 10) + " s" : "9999 s+";
+        c.text(18, y + 19, duration, c.theme.text);
+        rows.row(i, tags[i], button.pressed ? "Pressed" : "Released");
+    }
+    rows.row(2, "Reset stats", "Enter");
+    c.text(136, 110, "Counts + hold by ZML", c.theme.muted);
+    c.text(136, 130, "Enter toggles input", c.theme.muted);
+}
+
+void draw_unit(Canvas& c, UnitRows& rows, const RgbMock& model)
+{
+    c.text(18, 55, "SIM applied", c.theme.muted);
+    for (int i = 0; i < RgbMock::leds; ++i) {
+        const int x = 16 + i * 35;
+        c.box(x, 74, 30, 26, i == model.led());
+        c.text(x + 11, 72, std::to_string(i + 1), c.theme.text);
+        unit_lamp(c, x + 3, 89, 24, model.applied()[i]);
+    }
+    c.text(18, 108, "Draft preview", c.theme.muted);
+    unit_lamp(c, 18, 128, 99, model.preview());
+    rows.row(0, "LED", std::to_string(model.led() + 1));
+    rows.row(1, "Preset", model.preset_label());
+    rows.row(2, "Red", std::to_string(model.channel(0)));
+    rows.row(3, "Green", std::to_string(model.channel(1)));
+    rows.row(4, "Blue", std::to_string(model.channel(2)));
+    rows.row(5, "Brightness", std::to_string(model.draft().level));
+    rows.row(6, "Apply LED", "Enter");
+    rows.row(7, "All off", "Enter");
+    c.text(136, 136, "One LED per apply", c.theme.muted);
+}
+
+void draw_unit_mock(Canvas& c, const App& app)
+{
+    const auto& module = modules[app.module_index()];
+    const auto& mock = *app.unit_mock();
+    c.bitmap(11, 28, module.icon, c.theme.accent);
+    c.fit(34, 28, 228, module.name, c.theme.text, true);
+    c.right(309, 28, "MOCK", c.theme.warning);
+    c.box(10, 52, 116, 95);
+    std::visit([&](const auto& model) {
+        UnitRows rows(c, mock.row(), model.fields);
+        draw_unit(c, rows, model);
+    }, mock.state());
+    c.footer("F/X Focus  Z/C Change  Enter Act  Esc Back");
 }
 
 void draw_env_graph(Canvas& c, const EnvSession& session, EnvMetric metric)
@@ -920,6 +1121,7 @@ void render(const App& app, Frame& frame)
     case Screen::catalog: draw_catalog(c, app); break;
     case Screen::details: draw_details(c, modules[app.module_index()], app.env_route_choice()); break;
     case Screen::envii: draw_envii(c, app); break;
+    case Screen::unit_mock: draw_unit_mock(c, app); break;
     case Screen::diagnostics: draw_diagnostics(c, app.diagnostics()); break;
     case Screen::sessions: draw_sessions(c, app.sessions()); break;
     case Screen::settings: draw_settings(c, app); break;

@@ -38,7 +38,8 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 
 The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
 appearance combinations, including the builder, module picker, instance
-editor and confirmations. See the [ENV-II implementation record](ENV-II.md) and
+editor and confirmations. ZML-07AB also captures the six module mock screens
+and an offline LED plan in each appearance. See the [ENV-II implementation record](ENV-II.md) and
 [Lab Sessions controls and persistence](LAB-SESSIONS.md).
 
 ### Keyboard and appearance
@@ -311,6 +312,33 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
+## ZML-07AB owner acceptance
+
+**ZML-07AB — ACCEPTED / READY FOR OWNER MERGE / ACTIVE HARDWARE ACCESS BLOCKED**
+
+On 2026-12-10 the owner reported **9/9 PASS** for the mock GUI on physical
+Cardputer Zero hardware. The separate targeted Backspace regression was
+**3/3 PASS** on the same candidate. APPLaunch restoration, LCD and built-in
+keyboard operation after exit were also **PASS**.
+
+| Field | Physically tested artifact |
+| --- | --- |
+| Commit | `1d382c75227a2e15748bd97f9c8a089eeda53af7` |
+| Build | Cardputer Zero ARM64 Release |
+| Size | 383,128 bytes |
+| SHA-256 | `136a3cc509f8dd6a255b1520b788c1bf359c20a81e62fe90f51df5f4e21f9de9` |
+
+Finalization incorporated the accepted Session Builder baseline from `main`
+without changing application source, tests, build configuration or workflows
+relative to the tested candidate. The rebuilt ARM64 Release binary was
+byte-for-byte identical to the accepted artifact. The owner evidence carries
+forward without additional manual QA or performance measurements. The six new
+mock screens were tested on the physical display and keyboard, but no peripheral
+communication, electrical compatibility or physical output activation was
+verified. All seven implemented modules remain **Experimental (mock only)**.
+[Per-check acceptance record](MODULE-MOCKS.md#cardputer-zero-owner-acceptance) ·
+[PR #7](https://github.com/looden-development/zero-module-lab/pull/7)
+
 ## ZML-06B owner acceptance
 
 | Scope | Candidate physically tested by the owner | Result |
@@ -330,8 +358,11 @@ reported no defects or additional UX requests.
 
 This evidence is limited to the tested GUI workflows. It does not verify
 session execution, live peripheral access or electrical compatibility.
+The owner merged PR #6 at `eae23ce4fc334492849986daa5e04cd275e8b0fd` and
+all three post-merge CI jobs passed.
 [Session Builder and targeted QA](LAB-SESSIONS.md#zml-06b-owner-qa) ·
-[PR #6](https://github.com/looden-development/zero-module-lab/pull/6)
+[PR #6](https://github.com/looden-development/zero-module-lab/pull/6) ·
+[Post-merge CI](https://github.com/looden-development/zero-module-lab/actions/runs/48606211928)
 
 ## ZML-06A owner acceptance
 

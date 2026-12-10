@@ -13,10 +13,12 @@ enum class SessionPage {
     instance_editor, remove_instance_confirm, discard_setup_confirm
 };
 enum class SessionEdit { create, rename, duplicate };
-enum class InstanceField { role, route, channel, graph, remove };
+enum class InstanceField { role, route, channel, setting, remove };
 inline constexpr int setup_rows = 4;
 
 std::optional<EnvMetric> instance_graph(const LabInstance& instance);
+bool supports_led_plan(std::string_view type_id);
+std::optional<int> instance_led_preset(const LabInstance& instance);
 
 class SessionView {
 public:
