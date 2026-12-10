@@ -46,8 +46,10 @@ and post-merge CI passed.
 
 ZML-06B adds **Edit setup** for adding, configuring and removing instances in
 saved templates. It stores planned routes and ENV-II graph preferences without
-running sessions or accessing peripherals. The builder awaits focused owner
-QA. [Lab Sessions Builder](docs/LAB-SESSIONS.md#edit-setup-zml-06b)
+running sessions or accessing peripherals. The owner reported **8/8** for the
+Session Builder and **3/3** for the targeted Backspace regression. These
+results were obtained on different candidates.
+[ZML-06B acceptance record](docs/BUILD.md#zml-06b-owner-acceptance)
 
 ## Build and test
 

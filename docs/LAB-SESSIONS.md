@@ -259,12 +259,15 @@ builder, not active peripheral access or session execution.
 
 ## ZML-06B.1 owner QA
 
-Only the Backspace alias needs targeted owner QA. Keep external modules
-disconnected and use a disposable profile. The ZML-06BH result stands for
-the previously tested builder behavior.
+On 2026-12-10 the owner reported **PASS (3/3)** for the targeted Backspace
+regression on Cardputer Zero using the integrated ZML-07AB candidate
+`1d382c75227a2e15748bd97f9c8a089eeda53af7`. The ZML-06BH **8/8** result
+continues to cover the previously tested builder behavior.
 
-1. Press Backspace on a non-text screen and verify it goes back like Esc.
-2. In the name editor, type a name and verify Backspace deletes a character
-   without leaving the editor.
-3. Change a setup, then press Backspace to leave the dirty builder. Verify
-   the discard confirmation appears and Backspace in the dialog keeps the draft.
+1. **PASS** — Backspace went back like Esc without repeated navigation while held.
+2. **PASS** — Backspace deleted characters in the name editor without leaving it.
+3. **PASS** — Backspace respected the confirmation for unsaved setup changes.
+
+The physical result applies to the integrated candidate, not the standalone
+ZML-06B.1 build. The relevant input and session behavior was unchanged in
+source comparison. [Candidate and acceptance scope](BUILD.md#zml-06b-owner-acceptance)
