@@ -45,14 +45,44 @@ executed by Lab Sessions, or sent to physical hardware. Dual Button has no
 output plan. Saved record format v1 and opaque payload preservation are
 unchanged. [Lab Sessions storage](LAB-SESSIONS.md#version-1-record)
 
+## Cardputer Zero owner acceptance
+
+On 2026-12-10 the owner reported **9/9 HUMAN QA PASS** on the physical
+Cardputer Zero mock GUI using candidate `1d382c75227a2e15748bd97f9c8a089eeda53af7`.
+The ARM64 Release binary was 383,128 bytes with SHA-256
+`136a3cc509f8dd6a255b1520b788c1bf359c20a81e62fe90f51df5f4e21f9de9`.
+
+| Mock-GUI check | Owner result |
+| --- | --- |
+| MOCK lifecycle | PASS |
+| Joystick2 | PASS |
+| Scroll | PASS |
+| Step16 | PASS |
+| ByteButton | PASS |
+| Dual Button | PASS |
+| RGB | PASS |
+| Lab Sessions LED presets | PASS |
+| UI and readability | PASS |
+
+Separately, **APPLaunch restoration, LCD and keyboard passed**. The targeted
+Backspace regression also passed **3/3** on this candidate. The owner
+reported no defects or additional UX requests. The earlier ZML-06BH Session
+Builder acceptance remains **8/8** on its own tested candidate.
+[Candidate and handoff record](BUILD.md#zml-07ab-owner-acceptance) ·
+[Backspace results](LAB-SESSIONS.md#zml-06b1-owner-qa)
+
+The results verify the tested GUI and simulated behavior only, not physical
+peripheral communication, electrical compatibility or output activation.
+ENV-II and the six new modules remain **Experimental (mock only)**.
+
 ## Combined owner checklist
 
 Use the desktop candidate or an authorized Cardputer Zero mock-GUI run with
 all external modules disconnected and disposable XDG configuration and data.
-Record PASS, FAIL or NOT OBSERVED. Foundation, Session Builder and full
-keyboard acceptance are not repeated. The owner reports the ZML-06B.1
-Backspace correction working on their laptop. Its physical acceptance remains
-a separate open result.
+This is the checklist used for the acceptance above. For future authorized
+checks, record PASS, FAIL or NOT OBSERVED. Reuse the accepted evidence for
+unchanged behavior rather than repeating the Foundation, Session Builder or
+full keyboard checklists.
 
 1. Open a new module's details. Confirm live access is **BLOCKED** and that
    **Open MOCK diagnostics** is explicit. Change a value, then leave and reopen

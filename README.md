@@ -46,12 +46,18 @@ and post-merge CI passed.
 
 ZML-06B adds **Edit setup** for adding, configuring and removing instances in
 saved templates. It stores planned routes and ENV-II graph preferences without
-running sessions or accessing peripherals. The builder awaits focused owner
-QA. [Lab Sessions Builder](docs/LAB-SESSIONS.md#edit-setup-zml-06b)
+running sessions or accessing peripherals. The owner reported **8/8** for the
+Session Builder and **3/3** for the targeted Backspace regression. These
+results were obtained on different candidates. PR #6 was integrated into
+`main` and its post-merge CI passed.
+[ZML-06B acceptance record](docs/BUILD.md#zml-06b-owner-acceptance)
 
 ZML-07AB adds interactive mock diagnostics for Joystick2, Scroll, Step16,
-ByteButton, Dual Button and RGB. Each remains Experimental (mock only).
-[Controls, official sources and combined owner QA](docs/MODULE-MOCKS.md)
+ByteButton, Dual Button and RGB. The owner reported **9/9 PASS** for the
+mock GUI on Cardputer Zero, with APPLaunch restoration also passing. All
+seven implemented modules remain **Experimental (mock only)**. Active
+hardware access remains blocked.
+[Owner acceptance and official sources](docs/MODULE-MOCKS.md#cardputer-zero-owner-acceptance)
 
 ## Build and test
 
@@ -103,14 +109,14 @@ compatibility list**. Functionality below describes intent, not verified capabil
 | Module | Planned functionality | Support |
 | --- | --- | --- |
 | M5Stack Unit ENV-II | Temperature, humidity and pressure | Experimental (mock only, live hardware blocked) |
-| M5Stack Unit Joystick2 | X/Y axes, button and RGB | Planned |
-| M5Stack Unit Scroll | Encoder, button and RGB | Planned |
-| M5Stack Unit Step16 | Rotary position and display | Planned |
-| M5Stack Unit ByteButton | Buttons and RGB LEDs | Planned |
+| M5Stack Unit Joystick2 | X/Y axes, button and RGB | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit Scroll | Encoder, button and RGB | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit Step16 | Rotary position and display | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit ByteButton | Buttons and RGB LEDs | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit PaHub v2.1 | I2C channel management | Planned |
 | M5Stack Unit EXT.IO2 | GPIO, ADC and PWM | Planned |
-| M5Stack Unit Dual Button | Digital input testing | Planned |
-| M5Stack Unit RGB | RGB LED control | Planned |
+| M5Stack Unit Dual Button | Digital input testing | Experimental (mock only, live hardware blocked) |
+| M5Stack Unit RGB | RGB LED control | Experimental (mock only, live hardware blocked) |
 | M5Stack Unit FlashLight AW3641 | Light control | Planned |
 | M5Stack Unit Infrared | IR diagnostics | Planned |
 | M5Stack Cap LoRa-1262 | LoRa and GNSS diagnostics | Planned |
