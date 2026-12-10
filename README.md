@@ -49,6 +49,10 @@ saved templates. It stores planned routes and ENV-II graph preferences without
 running sessions or accessing peripherals. The builder awaits focused owner
 QA. [Lab Sessions Builder](docs/LAB-SESSIONS.md#edit-setup-zml-06b)
 
+ZML-07AB adds interactive mock diagnostics for Joystick2, Scroll, Step16,
+ByteButton, Dual Button and RGB. Each remains Experimental (mock only).
+[Controls, official sources and combined owner QA](docs/MODULE-MOCKS.md)
+
 ## Build and test
 
 On Linux x86-64, use CMake 3.20 or newer, Make, a C++17 compiler and SDL2

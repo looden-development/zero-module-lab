@@ -55,6 +55,36 @@ std::optional<EnvMetric> instance_graph(const LabInstance& instance)
     return graph_metrics[match - graph_payloads.begin()];
 }
 
+bool supports_led_plan(std::string_view type_id)
+{
+    const auto module = std::find_if(modules.begin(), modules.end(), [type_id](const auto& entry) {
+        return entry.id == type_id;
+    });
+    if (module == modules.end()) return false;
+    switch (module->type) {
+    case ModuleType::joystick2:
+    case ModuleType::scroll:
+    case ModuleType::step16:
+    case ModuleType::bytebutton:
+    case ModuleType::rgb: return true;
+    default: return false;
+    }
+}
+
+std::optional<int> instance_led_preset(const LabInstance& instance)
+{
+    if (!supports_led_plan(instance.type_id) || instance.configuration.version != 1) return {};
+    const std::string_view payload = instance.configuration.data;
+    if (payload.empty()) return 0;
+    constexpr std::string_view prefix = "led=";
+    if (payload.substr(0, prefix.size()) != prefix) return {};
+    const auto match = std::find_if(unit_presets.begin(), unit_presets.end(), [&](const auto& preset) {
+        return preset.token == payload.substr(prefix.size());
+    });
+    return match == unit_presets.end() ? std::nullopt :
+           std::optional<int>(static_cast<int>(match - unit_presets.begin()));
+}
+
 void SessionView::start_setup()
 {
     draft_ = *selected();
@@ -198,12 +228,16 @@ bool SessionView::change_instance(InstanceField field, int direction)
             (direction > 0 ? 0 : hub_channels - 1);
         break;
     }
-    case InstanceField::graph: {
+    case InstanceField::setting: {
         const auto graph = instance_graph(item);
-        if (!graph) return false;
-        const auto current = std::find(graph_metrics.begin(), graph_metrics.end(), *graph);
-        item.configuration.data = graph_payloads[advance(static_cast<int>(current - graph_metrics.begin()),
-                                                          direction, static_cast<int>(graph_metrics.size()))];
+        if (graph) {
+            const auto current = std::find(graph_metrics.begin(), graph_metrics.end(), *graph);
+            item.configuration.data = graph_payloads[advance(static_cast<int>(current - graph_metrics.begin()),
+                                                              direction, static_cast<int>(graph_metrics.size()))];
+        } else if (const auto preset = instance_led_preset(item)) {
+            const auto next = advance(*preset, direction, unit_presets.size());
+            item.configuration.data = next == 0 ? std::string{} : "led=" + std::string(unit_presets[next].token);
+        } else return false;
         break;
     }
     case InstanceField::remove:

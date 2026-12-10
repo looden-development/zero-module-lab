@@ -38,7 +38,8 @@ Generate 320 × 170 screenshots directly from the shared renderer.
 
 The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
 appearance combinations, including the builder, module picker, instance
-editor and confirmations. See the [ENV-II implementation record](ENV-II.md) and
+editor and confirmations. ZML-07AB also captures the six module mock screens
+and an offline LED plan in each appearance. See the [ENV-II implementation record](ENV-II.md) and
 [Lab Sessions controls and persistence](LAB-SESSIONS.md).
 
 ### Keyboard and appearance

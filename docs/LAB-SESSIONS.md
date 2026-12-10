@@ -121,6 +121,17 @@ The standalone ENV-II mock is unchanged. Other modules show that settings
 are unavailable. Unknown module types, unsupported configuration versions
 and unrecognized payloads are preserved without replacing them with defaults.
 
+### Output preset plans (ZML-07AB)
+
+Joystick2, Scroll, Step16, ByteButton and RGB expose **LED preset plan** in
+the same editor slot as ENV-II's **Default graph**. Each instance has one
+independent color plan. Empty configuration version 1 means Off. The other
+ASCII payloads are `led=red`, `led=green`, `led=blue`, `led=white` and
+`led=amber`. Readers also accept `led=off` as Off. Unrecognized payloads,
+module types and configuration versions remain opaque and are not overwritten.
+The plan does not configure standalone mocks or any physical output.
+[Module mock scope and owner checklist](MODULE-MOCKS.md)
+
 ## Version 1 record
 
 The file is `<session-id>.zml`. Session and instance IDs are randomly
@@ -129,9 +140,9 @@ characters. Module type IDs, such as `m5stack.env-ii` and
 `m5stack.pahub-2-1`, are explicit stable strings independent of catalog
 order, display name and driver status. Multiple instances may reference the
 same type. An instance has its own ID, a required/optional flag, a planned
-route and a versioned configuration payload. With the exception of the
-ENV-II graph setting, payloads are opaque to the builder. None is applied to
-a driver.
+route and a versioned configuration payload. Only the documented ENV-II graph
+and LED preset payloads are editable. Other payloads are opaque to the builder.
+None is applied to a driver.
 
 The LF-delimited file contains the exact header `ZML-SESSION 1`, session ID,
 name and decimal instance count on separate lines, then one space-delimited

@@ -318,11 +318,13 @@ void draw_instance(Canvas& c, const SessionView& view)
     if (const auto graph = instance_graph(instance)) {
         const auto value = *graph == EnvMetric::temperature ? "Temperature" :
                            *graph == EnvMetric::humidity ? "Humidity" : "Pressure";
-        session_row(c, 98, "Default graph", active(InstanceField::graph), value);
+        session_row(c, 98, "Default graph", active(InstanceField::setting), value);
+    } else if (const auto preset = instance_led_preset(instance)) {
+        session_row(c, 98, "LED preset plan", active(InstanceField::setting), unit_presets[*preset].label);
     } else {
-        const auto info = module && module->type == ModuleType::envii ?
+        const auto info = (module && module->type == ModuleType::envii) || supports_led_plan(instance.type_id) ?
                           "Unsupported settings kept" : "Settings not available";
-        session_row(c, 98, info, active(InstanceField::graph), {}, nullptr, false);
+        session_row(c, 98, info, active(InstanceField::setting), {}, nullptr, false);
     }
     session_row(c, 115, "Remove module", active(InstanceField::remove));
     c.text(12, 133, "Plans only. No hardware access.", c.theme.muted);
@@ -495,7 +497,10 @@ void draw_details(Canvas& c, const Module& module, EnvRoute chosen)
 // Use the catalog/theme primitives and keep all diagnostics within the shared frame.
 class UnitRows {
 public:
-    UnitRows(Canvas& canvas, int focus) : c(canvas), focus_(focus), first_(std::max(0, focus - 4)) {}
+    UnitRows(Canvas& canvas, int focus, int count) : c(canvas), focus_(focus), first_(std::max(0, focus - 4))
+    {
+        scroll_thumb(c, 315, 52, 85, count, 5, first_);
+    }
     void row(int index, std::string_view label, std::string_view value)
     {
         if (index < first_ || index >= first_ + 5) return;
@@ -574,16 +579,20 @@ void draw_unit(Canvas& c, UnitRows& rows, const Step16Mock& model)
     // Seven-segment panel dimming is a software preview, not measured luminance.
     constexpr std::array<int, 7> sx{79, 99, 99, 79, 75, 75, 79}, sy{60, 64, 82, 98, 82, 64, 79};
     const auto segments = model.display() ? step16_segments(position) : 0;
-    const auto mix = [&](unsigned shift) {
-        const auto base = (c.theme.panel >> shift) & 255U;
-        const auto lit = (c.theme.accent >> shift) & 255U;
-        return (base * (100 - model.display_level()) + lit * model.display_level()) / 100;
+    const auto mix = [&](Color color, unsigned level) {
+        const auto channel = [&](unsigned shift) {
+            const auto base = (c.theme.panel >> shift) & 255U;
+            const auto lit = (color >> shift) & 255U;
+            return (base * (100 - level) + lit * level) / 100;
+        };
+        return (channel(16) << 16) | (channel(8) << 8) | channel(0);
     };
-    const auto level_color = (mix(16) << 16) | (mix(8) << 8) | mix(0);
+    const auto unlit = mix(c.theme.line, 28);
+    const auto level_color = mix(c.theme.accent, model.display_level());
     for (int i = 0; i < 7; ++i) {
         const bool horizontal = i == 0 || i == 3 || i == 6;
         c.fill(sx[i], sy[i], horizontal ? 20 : 4, horizontal ? 4 : 15,
-               segments & (1 << i) ? level_color : c.theme.line);
+               segments & (1 << i) ? level_color : unlit);
     }
     const std::string hex = std::string("0x") + "0123456789ABCDEF"[position];
     c.text(18, 109, std::to_string(position) + " / " + hex, c.theme.text);
@@ -610,7 +619,7 @@ void draw_unit(Canvas& c, UnitRows& rows, const ByteButtonMock& model)
     }
     c.text(17, 119, mask ? "LED 8" : "No reply", mask ? c.theme.muted : c.theme.error);
     if (mask) unit_lamp(c, 76, 122, 34, model.preview(8));
-    rows.row(0, "Input set", ByteButtonMock::scenarios[model.scenario()]);
+    rows.row(0, "Fixture", ByteButtonMock::scenarios[model.scenario()]);
     rows.row(1, "Button", std::to_string(model.button()) + (!mask ? " --" : (*mask & (1U << model.button())) ? " Down" : " Up"));
     rows.row(2, "User LED", std::to_string(model.led()));
     rows.row(3, "LED preset", unit_presets[model.pixel().preset].label);
@@ -656,7 +665,7 @@ void draw_unit(Canvas& c, UnitRows& rows, const RgbMock& model)
     rows.row(5, "Brightness", std::to_string(model.draft().level));
     rows.row(6, "Apply LED", "Enter");
     rows.row(7, "All off", "Enter");
-    c.text(136, 133, "One LED per apply", c.theme.muted);
+    c.text(136, 136, "One LED per apply", c.theme.muted);
 }
 
 void draw_unit_mock(Canvas& c, const App& app)
@@ -667,8 +676,10 @@ void draw_unit_mock(Canvas& c, const App& app)
     c.fit(34, 28, 228, module.name, c.theme.text, true);
     c.right(309, 28, "MOCK", c.theme.warning);
     c.box(10, 52, 116, 95);
-    UnitRows rows(c, mock.row());
-    std::visit([&](const auto& model) { draw_unit(c, rows, model); }, mock.state());
+    std::visit([&](const auto& model) {
+        UnitRows rows(c, mock.row(), model.fields);
+        draw_unit(c, rows, model);
+    }, mock.state());
     c.footer("F/X Focus  Z/C Change  Enter Act  Esc Back");
 }
 
