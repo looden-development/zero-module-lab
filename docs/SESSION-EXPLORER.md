@@ -60,9 +60,10 @@ stored Required/Optional roles are unchanged by every Explorer action.
 
 ## Combined owner checklist
 
-Use the supplied owner-operated supervisor and private staging profile
-with external units and Caps disconnected. Create a disposable template
-with a Required PaHub on Grove, two ENV-II instances on different channels
+Use the [owner QA bundle and staging guide](qa/SESSION-EXPLORER-OWNER-QA.md)
+for the owner-operated supervisor and private staging profile with external
+units and Caps disconnected. Use the supplied synthetic template or create
+a disposable one with a Required PaHub on Grove, two ENV-II instances on different channels
 (one Required and one Optional, with different saved graphs) and enough
 instances for at least two pages. For additional coverage, place the
 Required ENV-II behind a nested PaHub. Keep unassigned instances Optional
