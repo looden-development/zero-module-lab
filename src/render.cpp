@@ -232,13 +232,6 @@ void draw_module_rows(Canvas& c, int selected, int first, bool show_status)
     scroll_thumb(c, 306, 46, 98, static_cast<int>(modules.size()), catalog_rows, first);
 }
 
-const Module* catalog_entry(std::string_view id)
-{
-    const auto item = std::find_if(modules.begin(), modules.end(),
-                                   [id](const auto& module) { return module.id == id; });
-    return item != modules.end() ? &*item : nullptr;
-}
-
 std::string instance_label(const LabSession& setup, int index, const Module* module)
 {
     const auto& item = setup.instances[index];
@@ -352,6 +345,8 @@ void draw_setup_confirmation(Canvas& c, const SessionView& view)
     c.footer("F/X Move  Enter Confirm  Esc/Backspace Back");
 }
 
+#include "session-explorer-ui.inc"
+
 void draw_sessions(Canvas& c, const SessionView& view)
 {
     const auto* record = view.selected();
@@ -367,6 +362,8 @@ void draw_sessions(Canvas& c, const SessionView& view)
         }
         if (inventory.unavailable) {
             c.text(15, size ? 133 : 72, "Could not load session storage.", c.theme.error);
+        } else if (view.result() == SessionResult::unavailable) {
+            c.text(15, 133, "Saved session no longer available.", c.theme.warning);
         } else if (inventory.limited || inventory.skipped) {
             c.text(15, size ? 133 : 72, "Partial list. Some records hidden.", c.theme.warning);
         } else if (!size) {
@@ -377,21 +374,18 @@ void draw_sessions(Canvas& c, const SessionView& view)
     }
     case SessionPage::details: {
         c.text(11, 28, "Session details", c.theme.text, true);
-        c.right(308, 28, "No execution", c.theme.muted);
-        c.fit(12, 46, 294, record->name, c.theme.accent, true);
-        if (record->instances.empty()) {
-            c.text(12, 62, "Empty template. No modules configured.", c.theme.muted);
-        } else {
-            const auto count = "Saved instances: " + std::to_string(record->instances.size());
-            c.text(12, 62, count, c.theme.muted);
+        c.right(308, 28, std::to_string(record->instances.size()) + " instances", c.theme.muted);
+        c.fit(12, 45, 294, record->name, c.theme.accent, true);
+        for (int i = 0; i < static_cast<int>(session_actions.size()); ++i) {
+            session_row(c, 63 + 17 * i, session_actions[i], view.action() == i,
+                        i == static_cast<int>(SessionAction::open) ? "Offline" : "");
         }
-        session_row(c, 79, "Rename", view.action() == 0);
-        session_row(c, 96, "Duplicate", view.action() == 1);
-        session_row(c, 113, "Delete", view.action() == 2);
-        session_row(c, 130, "Edit setup", view.action() == 3);
         c.footer("F/X  Select    Enter  Open    Esc  Back");
         break;
     }
+    case SessionPage::explorer:
+        draw_session_explorer(c, *record, *view.explorer());
+        break;
     case SessionPage::editor: {
         const auto title = view.edit() == SessionEdit::create ? "New session" :
                            view.edit() == SessionEdit::rename ? "Rename session" : "Duplicate session";

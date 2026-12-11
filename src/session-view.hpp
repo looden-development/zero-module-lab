@@ -1,6 +1,8 @@
 #pragma once
 
-#include "lab-sessions.hpp"
+#include "session-explorer.hpp"
+
+#include <memory>
 
 #include <utility>
 
@@ -10,8 +12,14 @@ enum class Key;
 enum class EnvMetric;
 enum class SessionPage {
     list, details, editor, delete_confirm, setup, module_picker,
-    instance_editor, remove_instance_confirm, discard_setup_confirm
+    instance_editor, remove_instance_confirm, discard_setup_confirm, explorer
 };
+enum class SessionAction { open, setup, rename, duplicate, remove };
+inline constexpr std::array<std::string_view, 5> session_actions{"Open session", "Edit setup", "Rename", "Duplicate", "Delete"};
+inline constexpr std::string_view session_hub_type = "m5stack.pahub-2-1";
+const LabInstance* find_instance(const LabSession& setup, std::string_view id);
+bool supported_session_route(const LabSession& setup, const LabInstance& instance);
+
 enum class SessionEdit { create, rename, duplicate };
 enum class InstanceField { role, route, channel, setting, remove };
 inline constexpr int setup_rows = 4;
@@ -31,8 +39,11 @@ public:
 
     void open();
     // False means Esc on the list should return to Home.
-    bool back();
-    bool handle(Key key);
+    bool back(ExplorerTime now = std::chrono::steady_clock::now());
+    bool handle(Key key, ExplorerTime now = std::chrono::steady_clock::now());
+    bool tick_explorer(ExplorerTime now) { return explorer_ && explorer_->tick(now); }
+    std::optional<ExplorerTime> explorer_wakeup() const { return explorer_ ? explorer_->wakeup() : std::nullopt; }
+    const SessionExplorer* explorer() const { return explorer_.get(); }
     bool text(std::string_view input);
 
     SessionPage page() const { return page_; }
@@ -63,6 +74,7 @@ private:
     bool commit_edit();
     bool commit_delete();
     void start_setup();
+    void start_explorer();
     void close_setup();
     bool back_setup();
     bool handle_setup(Key key);
@@ -79,6 +91,7 @@ private:
     SessionResult result_ = SessionResult::ok;
     std::string name_;
     std::optional<LabSession> draft_;
+    std::unique_ptr<SessionExplorer> explorer_;
     int row_ = 0;
     int first_ = 0;
     int action_ = 0;

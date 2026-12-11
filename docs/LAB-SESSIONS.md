@@ -12,8 +12,9 @@ Zero configuration. [Acceptance and runtime baseline](BUILD.md#zml-06a-owner-acc
 ## Create and edit
 
 Select **New session**, enter a name and confirm with Enter. A new template
-starts empty. The details screen shows the instance count and offers
-**Edit setup** for a saved template. Session execution remains unavailable.
+starts empty. The details screen shows the instance count. **Open session**
+opens the read-only [Session Explorer](SESSION-EXPLORER.md), and **Edit setup**
+opens the Builder. Session execution remains unavailable.
 
 - **Rename** updates the name without changing the saved identity. Confirming
   an unchanged name does not rewrite it.
@@ -188,7 +189,7 @@ Session data is separate from unchanged appearance preferences. It lives under
 `XDG_DATA_HOME` falls back to an absolute HOME. With no valid base, storage
 is unavailable. [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/)
 
-The application reads on entry and after confirmed changes. It creates storage
+The application reads on entry, when opening the Explorer and after confirmed changes. It creates storage
 only for a confirmed create or duplicate. It requires a private,
 effective-user-owned session directory. Each newly created directory must
 have permission bits 0700. If a restrictive umask prevents opening it or

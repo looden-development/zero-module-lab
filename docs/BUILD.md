@@ -40,8 +40,12 @@ The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
 appearance combinations, including the builder, module picker, instance
 editor and confirmations. ZML-07AB also captures the six module mock screens
 and an offline LED plan in each appearance. ZML-07CD adds captures of the
-remaining five mock screens, including the Cap LoRa-1262 radio and GNSS views. See the [ENV-II implementation record](ENV-II.md) and
-[Lab Sessions controls and persistence](LAB-SESSIONS.md).
+remaining five mock screens, including the Cap LoRa-1262 radio and GNSS views.
+ZML-06C captures the Explorer topology, inspect and readiness screens,
+including both Missing icon animation phases, in all six appearances.
+[ENV-II implementation record](ENV-II.md)
+[Lab Sessions controls and persistence](LAB-SESSIONS.md)
+[Session Explorer controls and owner QA](SESSION-EXPLORER.md)
 
 ### Keyboard and appearance
 
@@ -67,8 +71,9 @@ In **Bus Diagnostics**, Z requests a snapshot. F/X chooses a row, Enter opens
 it and Esc goes back. The desktop and headless GUI use a labelled mock. See
 the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
 
-In **Lab Sessions**, Enter opens a template or edits its name. During text
-entry, letters and digits type instead of navigating. Backspace deletes
+In **Lab Sessions**, **Open session** opens the read-only Explorer and
+**Edit setup** opens the Builder. During text entry, letters and digits type
+instead of navigating. Backspace deletes
 characters and Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
 keyboard modifiers, storage and the scope of owner acceptance.
 
