@@ -77,8 +77,10 @@ peripheral access remains blocked.
 ZML-06D adds **Start mock session** to the readiness summary. Run up to 16
 independent instances of the twelve catalog mocks. Switching views keeps
 sampling and controls active until you stop and discard the run.
-**Experimental (mock only)**. Cardputer Zero owner QA is pending.
-[Session Runtime and owner checklist](docs/SESSION-RUNTIME.md)
+On 2026-12-14, the owner reported **8/8 HUMAN PASS** for the Cardputer Zero
+mock GUI. Session Runtime remains **Experimental (mock only)** with active
+peripheral access **BLOCKED**.
+[Session Runtime owner acceptance](docs/SESSION-RUNTIME.md#cardputer-zero-owner-acceptance)
 
 ## Build and test
 

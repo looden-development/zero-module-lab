@@ -322,8 +322,14 @@ Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
 ## ZML-06D Session Runtime
 
-**Experimental (mock only). Cardputer Zero owner QA pending.** The selected
-native ARM64 Release candidate comes from application commit
+On 2026-12-14, the owner reported **8/8 HUMAN PASS** for the Session Runtime
+mock GUI on a physical Cardputer Zero. APPLaunch restoration, LCD and built-in
+keyboard operation, and isolated staging cleanup all passed. The owner
+reported no defects or additional UX requests. Session Runtime remains
+**Experimental (mock only)**. Active peripheral access remains **BLOCKED**.
+[Owner acceptance and checklist](SESSION-RUNTIME.md#cardputer-zero-owner-acceptance)
+
+The owner tested the native ARM64 Release built from application commit
 `e6a7248fe04f2ca898403f384b7b1df51f662ccc`. A second Release build from a
 clean Git archive with testing disabled matched byte for byte. Both passed
 `tests/check-arm64-elf.py`. The pinned x86-64-hosted cross-build runs

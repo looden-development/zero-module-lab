@@ -1,7 +1,7 @@
 # Session Runtime (ZML-06D)
 
-**Experimental (mock only). Physical owner QA pending.** Active peripheral
-access is blocked. All twelve catalog mocks run entirely in memory.
+**Experimental (mock only).** Active peripheral access remains **BLOCKED**.
+All twelve catalog mocks run entirely in memory.
 
 ## Start a run
 
@@ -70,6 +70,23 @@ The event loop waits for the earliest pending mock deadline. A tick advances
 each due instance at most once and requests a redraw for visible changes.
 Hidden Dual Button views derive elapsed hold time on return. After teardown
 only Explorer's own visible Missing animation can request a wakeup.
+
+## Cardputer Zero owner acceptance
+
+On 2026-12-14, the owner reported **8/8 HUMAN PASS** on the Session Runtime
+checklist using the mock GUI on a physical Cardputer Zero. The owner tested
+the native ARM64 Release from `e6a7248fe04f2ca898403f384b7b1df51f662ccc`
+(453720 bytes, SHA-256
+`b658ea135336064b345d187bf76edeac41623a785b097aa4533ee3434b8fc7c9`).
+
+| Owner check | Result |
+| --- | --- |
+| APPLaunch restoration | PASS |
+| LCD and built-in keyboard operation | PASS |
+| Isolated staging cleanup | PASS |
+
+The owner reported no defects or additional UX requests. Acceptance covers
+the tested mock-GUI workflows only.
 
 ## Owner checklist
 

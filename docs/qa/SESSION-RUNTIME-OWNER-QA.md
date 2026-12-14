@@ -1,6 +1,11 @@
 # ZML-06D — Session Runtime owner QA
 
-**Physical owner QA pending.** Use the [eight checks](../SESSION-RUNTIME.md#owner-checklist)
+On 2026-12-14, the owner reported **8/8 HUMAN PASS** for the mock GUI on a
+physical Cardputer Zero. Session Runtime remains **Experimental (mock only)**.
+Active peripheral access remains **BLOCKED**.
+[Owner acceptance record](../SESSION-RUNTIME.md#cardputer-zero-owner-acceptance)
+
+Use the [eight checks](../SESSION-RUNTIME.md#owner-checklist)
 with the synthetic Explorer QA bench. The portable ZIP contains the selected
 native ARM64 Release, candidate-specific supervisor, fixture, documentation,
 36 off-screen screenshots and a SHA-256 manifest. The supervisor checks
