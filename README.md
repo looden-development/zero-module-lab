@@ -35,8 +35,8 @@ remains blocked. ZML-05 was integrated through PR #4 and post-merge CI passed.
 [Bus Diagnostics metadata and safety](docs/BUS-DIAGNOSTICS.md)
 
 ZML-06A adds **Lab Sessions** for creating, renaming, duplicating and deleting
-saved experiment templates. Sessions do not run experiments or authorize
-hardware access. The owner reported **37/37** on the ZML-06A.1 desktop candidate
+saved experiment templates. Templates describe offline plans. The owner
+reported **37/37** on the ZML-06A.1 desktop candidate
 and **12/12** for the ZML-06A.2 Home shortcuts. ZML-06A.3 passed **49/49** in
 physical owner QA on 2026-12-06. Lab Sessions is **Hardware Verified** for the
 tested Cardputer Zero workflows, including native text input and storage
@@ -73,6 +73,12 @@ read-only in Explorer, and Continue opens a summary. The owner reported
 **10/10 PASS** for the Cardputer Zero mock GUI on 2026-12-14. Active
 peripheral access remains blocked.
 [Session Explorer and owner acceptance](docs/SESSION-EXPLORER.md)
+
+ZML-06D adds **Start mock session** to the readiness summary. Run up to 16
+independent instances of the twelve catalog mocks. Switching views keeps
+sampling and controls active until you stop and discard the run.
+**Experimental (mock only)**. Cardputer Zero owner QA is pending.
+[Session Runtime and owner checklist](docs/SESSION-RUNTIME.md)
 
 ## Build and test
 

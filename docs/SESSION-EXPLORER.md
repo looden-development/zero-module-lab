@@ -39,8 +39,10 @@ Observation is the simulated input. Effective availability also considers
 the planned path and its ancestors. A Present child behind an unavailable
 hub is Unreachable, not Missing. When the hub recovers, the child's own
 observation takes effect again. An Unknown hub cannot prove reachability.
-Unassigned or unsupported plans cannot count as available even when
-their observed value is Present. The topology marks Missing and Unreachable
+An ordinary Present observation cannot make an unassigned or unsupported
+plan available. For unassigned Dual Button, RGB, FlashLight and Infrared,
+Inspect offers an explicit [Local mock observation](SESSION-RUNTIME.md#start-a-run).
+The topology marks Missing and Unreachable
 with dashed lines where a route is assigned. A visible Missing icon pulses
 slowly while its status text stays fixed.
 
@@ -49,8 +51,9 @@ unavailable Required and Optional instances, Unknown observations and plan
 warnings. An empty setup, a setup with no scenario, or an unavailable
 Required instance cannot proceed. An unavailable Optional instance offers
 **Continue anyway** once all Required instances are available. Continue
-opens a summary only. Nothing here detects or identifies hardware, validates
-wiring, applies settings, opens drivers or executes a session.
+opens the summary. With at least one usable instance, press Enter on
+**Start mock session** to open the [temporary workspace](SESSION-RUNTIME.md).
+The simulation never detects hardware, validates wiring or opens drivers.
 
 Use **Esc** or **Backspace** to return. Leaving the topology discards the
 simulation and stops animation. Reopening reloads the template fresh from

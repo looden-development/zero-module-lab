@@ -43,6 +43,8 @@ and an offline LED plan in each appearance. ZML-07CD adds captures of the
 remaining five mock screens, including the Cap LoRa-1262 radio and GNSS views.
 ZML-06C captures the Explorer topology, inspect and readiness screens,
 including both Missing icon animation phases, in all six appearances.
+ZML-06D adds six runtime captures per appearance, including duplicate ENV-II
+views, unavailable rows and the stop prompt.
 [ENV-II implementation record](ENV-II.md)
 [Lab Sessions controls and persistence](LAB-SESSIONS.md)
 [Session Explorer controls and owner QA](SESSION-EXPLORER.md)
@@ -317,6 +319,49 @@ consumption. The cause of the first paused CPU result is unverified. RSS did
 not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
+
+## ZML-06D Session Runtime
+
+**Experimental (mock only). Cardputer Zero owner QA pending.** The selected
+native ARM64 Release candidate comes from application commit
+`e6a7248fe04f2ca898403f384b7b1df51f662ccc`. A second Release build from a
+clean Git archive with testing disabled matched byte for byte. Both passed
+`tests/check-arm64-elf.py`. The pinned x86-64-hosted cross-build runs
+separately in GitHub Actions.
+
+| Native candidate | Value |
+| --- | --- |
+| Host | ARM64 PocketTerm35, Debian 13, GCC 14.2.0 |
+| Size | 453720 bytes |
+| SHA-256 | `b658ea135336064b345d187bf76edeac41623a785b097aa4533ee3434b8fc7c9` |
+| CTest | Native Debug 12/12 and Release 12/12 |
+
+### Focused software measurements
+
+A local Release harness linked the application library, opened an isolated
+16-ENV-II template through App and rendered the workspace off-screen. It
+slept until the next App deadline or the end of each wall-clock interval.
+All sixteen starts shared a timestamp. Before the full-history interval,
+the harness advanced the test clock through 305 seconds of deadlines to
+fill all 300 samples per instance. Stop returned to an all-present topology.
+
+| State | Seconds | Timer wakes | CPU (µs) | RSS / PSS (KiB) | Allocated heap (bytes) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Idle | 5 | 0 | 20 | 4016 / 1281 | 118928 |
+| Sampling | 10 | 31 | 483 | 4032 / 1297 | 127376 |
+| Full histories | 5 | 16 | 246 | 4352 / 1617 | 452832 |
+| Stopped | 5 | 0 | 22 | 4352 / 1617 | 112928 |
+
+No timer requested a workspace repaint in these windows. The runtime object
+occupied 8360 bytes plus dynamic storage. Sample payloads were bounded at
+16 × 300 × 64 bytes, plus deque overhead. After Stop, allocated heap fell
+by 339904 bytes while RSS stayed at 4352 KiB. These single-run snapshots
+use process CPU time, Linux smaps rollup and glibc mallinfo2. They exclude
+platform I/O, foreground graph drawing and staggered starts. They establish
+neither peak memory nor Cardputer Zero performance.
+
+[Runtime controls and checklist](SESSION-RUNTIME.md) ·
+[Native rebuild and isolated QA bundle](qa/SESSION-RUNTIME-OWNER-QA.md)
 
 ## ZML-06C owner acceptance
 

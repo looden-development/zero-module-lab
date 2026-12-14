@@ -14,7 +14,8 @@ Zero configuration. [Acceptance and runtime baseline](BUILD.md#zml-06a-owner-acc
 Select **New session**, enter a name and confirm with Enter. A new template
 starts empty. The details screen shows the instance count. **Open session**
 opens the read-only [Session Explorer](SESSION-EXPLORER.md), and **Edit setup**
-opens the Builder. Session execution remains unavailable.
+opens the Builder. The Explorer readiness summary offers an explicit
+[Start mock session](SESSION-RUNTIME.md) action for eligible setups.
 
 - **Rename** updates the name without changing the saved identity. Confirming
   an unchanged name does not rewrite it.
@@ -114,13 +115,13 @@ The Grove I²C choices are based on the units' documented interfaces.
 
 ### ENV-II configuration
 
-**Default graph** stores a per-instance `EnvMetric` for future use:
+**Default graph** stores the initial `EnvMetric` for each runtime ENV-II:
 Temperature, Humidity or Pressure. In ENV-II configuration version 1,
 Temperature uses the empty payload; Humidity and Pressure use the ASCII
 payloads `graph=humidity` and `graph=pressure`, encoded as hex in the record.
-The standalone ENV-II mock is unchanged. Other modules show that settings
-are unavailable. Unknown module types, unsupported configuration versions
-and unrecognized payloads are preserved without replacing them with defaults.
+The standalone ENV-II mock starts on Temperature. The record preserves
+unknown module types, unsupported configuration versions and unrecognized
+payloads.
 
 ### Output preset plans (ZML-07AB)
 
