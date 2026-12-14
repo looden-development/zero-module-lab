@@ -448,12 +448,12 @@ void session_appearance(const fs::path& config, const fs::path& screenshots, con
     app.dispatch(Key::enter);
     check(app.sessions().page() == SessionPage::details, "Confirmed draft opens Details");
     capture("details");
-    app.dispatch(Key::down);
+    for (int i = 0; i < static_cast<int>(SessionAction::duplicate); ++i) app.dispatch(Key::down);
     app.dispatch(Key::enter);
+    check(app.sessions().edit() == SessionEdit::duplicate, "Duplicate uses shared appearance");
     capture("duplicate");
     app.dispatch(Key::back);
-    app.dispatch(Key::down);
-    app.dispatch(Key::down);
+    for (int i = 0; i < static_cast<int>(SessionAction::remove); ++i) app.dispatch(Key::down);
     app.dispatch(Key::enter);
     check(app.sessions().page() == SessionPage::delete_confirm, "Delete preview uses shared appearance");
     capture("delete");
@@ -505,7 +505,7 @@ void builder_appearance(const fs::path& config, const fs::path& screenshots, con
         render(app, frame);
         if (!screenshots.empty()) image(screenshots / (prefix + "-builder-" + name + ".ppm"), frame);
     };
-    keys({Key::two, Key::down, Key::enter, Key::down, Key::down, Key::down, Key::enter, Key::enter});
+    keys({Key::two, Key::down, Key::enter, Key::down, Key::enter, Key::enter});
     capture(SessionPage::module_picker, "picker");
     keys({Key::back, Key::down, Key::down, Key::enter, Key::right, Key::down, Key::down, Key::down});
     capture(SessionPage::instance_editor, "instance");
@@ -524,6 +524,69 @@ void builder_appearance(const fs::path& config, const fs::path& screenshots, con
     keys({Key::back, Key::up, Key::up, Key::up, Key::enter,
           Key::down, Key::down, Key::down, Key::left});
     capture(SessionPage::instance_editor, "mask-plan");
+}
+
+void explorer_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    const TempDirectory temp;
+    const auto id = [](char hex) { return std::string(32, hex); };
+    const LabSession example{id('a'), "Workshop Sensor Bench", {
+        {id('b'), "m5stack.pahub-2-1", {RouteKind::grove, {}, {}}, true, {1, "mask=5"}},
+        {id('c'), "m5stack.env-ii", {RouteKind::parent, id('b'), 2}, true, {1, "graph=humidity"}},
+        {id('d'), "m5stack.env-ii", {RouteKind::parent, id('b'), 5}, false, {1, "graph=pressure"}},
+        {id('e'), "m5stack.lora-1262", {RouteKind::ext, {}, {}}, false, {}},
+        {id('f'), "m5stack.rgb", {}, false, {1, "led=blue"}},
+        {id('1'), "future.sensor", {RouteKind::grove, {}, {}}, false, {83, {"\0\xff", 2}}},
+    }};
+    const auto directory = temp.path / "sessions";
+    check(SessionStore(directory).create(example) == SessionResult::ok, "Build Explorer render fixture");
+    App app(config, directory);
+    constexpr ExplorerTime start{10s};
+    auto keys = [&](std::initializer_list<Key> sequence) {
+        for (const auto key : sequence) check(app.dispatch(key, start), "Explorer render fixture navigation");
+    };
+    auto capture = [&](ExplorerPage page, const char* name) {
+        check(app.sessions().explorer() && app.sessions().explorer()->page() == page,
+              "Render the expected Explorer page");
+        Frame frame;
+        render(app, frame);
+        if (!screenshots.empty()) image(screenshots / (prefix + "-explorer-" + name + ".ppm"), frame);
+        return frame;
+    };
+    keys({Key::two, Key::down, Key::enter, Key::enter});
+    const auto initial = capture(ExplorerPage::topology, "unknown");
+    keys({Key::enter});
+    capture(ExplorerPage::scenarios, "scenarios");
+    keys({Key::enter});
+    const auto present = capture(ExplorerPage::topology, "present");
+    check(initial != present, "Applying a scenario changes rendered topology");
+    keys({Key::right});
+    capture(ExplorerPage::topology, "page");
+    keys({Key::down, Key::enter});
+    capture(ExplorerPage::instance, "unsupported");
+    check(!app.dispatch(Key::enter, start), "Unknown type has no observation editor");
+    keys({Key::back, Key::left, Key::down, Key::enter});
+    capture(ExplorerPage::instance, "inspect");
+    keys({Key::enter});
+    capture(ExplorerPage::observation, "observation");
+    keys({Key::back, Key::back, Key::up, Key::up, Key::up, Key::enter, Key::down, Key::enter});
+    const auto missing = capture(ExplorerPage::topology, "missing");
+    check(app.tick(start + 500ms), "Missing icon changes phase");
+    const auto dimmed = capture(ExplorerPage::topology, "missing-dim");
+    check(missing != dimmed, "Missing animation repaints the icon");
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (missing[y * width + x] != dimmed[y * width + x]) {
+                check(x >= 48 && x < 64 && y >= 130 && y < 146, "Only the missing icon pulses");
+            }
+        }
+    }
+    keys({Key::up, Key::enter});
+    capture(ExplorerPage::readiness, "readiness");
+    keys({Key::enter});
+    capture(ExplorerPage::summary, "summary");
+    keys({Key::back, Key::back, Key::up, Key::enter, Key::down, Key::down, Key::enter});
+    capture(ExplorerPage::topology, "hub");
 }
 
 void appearances(const fs::path& config, const fs::path& screenshots)
@@ -655,6 +718,7 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             empty_bus_appearance(config, screenshots, prefix);
             session_appearance(config, screenshots, prefix);
             builder_appearance(config, screenshots, prefix);
+            explorer_appearance(config, screenshots, prefix);
         }
     }
 }

@@ -5,9 +5,7 @@
 namespace zml {
 namespace {
 
-constexpr std::string_view hub_type = "m5stack.pahub-2-1";
 constexpr std::string_view ext_plan_type = "m5stack.lora-1262";
-constexpr unsigned hub_channels = 6; // M5Stack PaHub v2.1: CH0 through CH5.
 constexpr std::array<std::string_view, 3> graph_payloads{"", "graph=humidity", "graph=pressure"};
 constexpr std::array graph_metrics{EnvMetric::temperature, EnvMetric::humidity, EnvMetric::pressure};
 
@@ -16,21 +14,14 @@ bool grove_i2c(std::string_view type)
     // Documented Port A interfaces only. A matching connector is not enough.
     constexpr std::array<std::string_view, 7> port_a{
         "m5stack.env-ii", "m5stack.joystick2", "m5stack.scroll", "m5stack.step16",
-        "m5stack.bytebutton", hub_type, "m5stack.ext-io2",
+        "m5stack.bytebutton", session_hub_type, "m5stack.ext-io2",
     };
     return std::find(port_a.begin(), port_a.end(), type) != port_a.end();
 }
 
-const LabInstance* find_instance(const LabSession& setup, std::string_view id)
-{
-    const auto item = std::find_if(setup.instances.begin(), setup.instances.end(),
-                                   [id](const auto& entry) { return entry.id == id; });
-    return item != setup.instances.end() ? &*item : nullptr;
-}
-
 bool usable_parent(const LabSession& setup, const LabInstance& child, const LabInstance& parent)
 {
-    if (!grove_i2c(child.type_id) || parent.type_id != hub_type) return false;
+    if (!grove_i2c(child.type_id) || parent.type_id != session_hub_type) return false;
     auto* ancestor = &parent;
     for (std::size_t depth = 0; ancestor && depth < setup.instances.size(); ++depth) {
         if (ancestor->id == child.id) return false;
@@ -47,6 +38,13 @@ int advance(int index, int direction, int size)
 
 } // namespace
 
+const LabInstance* find_instance(const LabSession& setup, std::string_view id)
+{
+    const auto item = std::find_if(setup.instances.begin(), setup.instances.end(),
+                                   [id](const auto& entry) { return entry.id == id; });
+    return item != setup.instances.end() ? &*item : nullptr;
+}
+
 std::optional<EnvMetric> instance_graph(const LabInstance& instance)
 {
     if (instance.type_id != "m5stack.env-ii" || instance.configuration.version != 1) return std::nullopt;
@@ -57,10 +55,8 @@ std::optional<EnvMetric> instance_graph(const LabInstance& instance)
 
 bool supports_led_plan(std::string_view type_id)
 {
-    const auto module = std::find_if(modules.begin(), modules.end(), [type_id](const auto& entry) {
-        return entry.id == type_id;
-    });
-    if (module == modules.end()) return false;
+    const auto* module = catalog_entry(type_id);
+    if (!module) return false;
     switch (module->type) {
     case ModuleType::joystick2:
     case ModuleType::scroll:
@@ -100,7 +96,7 @@ void SessionView::close_setup()
     published_ = false;
     result_ = SessionResult::ok;
     page_ = selected() ? SessionPage::details : SessionPage::list;
-    action_ = selected() ? 3 : 0;
+    action_ = selected() ? static_cast<int>(SessionAction::setup) : 0;
 }
 
 bool SessionView::back_setup()
@@ -178,18 +174,22 @@ bool SessionView::editable_channel() const
     return child.route.kind == RouteKind::parent && parent && usable_parent(*draft_, child, *parent);
 }
 
-bool SessionView::supported_plan() const
+bool supported_session_route(const LabSession& setup, const LabInstance& item)
 {
-    const auto& item = instance();
     switch (item.route.kind) {
     case RouteKind::unspecified: return true;
     case RouteKind::grove: return grove_i2c(item.type_id);
     case RouteKind::ext: return item.type_id == ext_plan_type;
-    case RouteKind::parent:
-        return editable_channel() && item.route.channel && *item.route.channel < hub_channels;
+    case RouteKind::parent: {
+        const auto* parent = find_instance(setup, item.route.parent_id);
+        return parent && usable_parent(setup, item, *parent) && item.route.channel &&
+               *item.route.channel < pahub_channels;
+    }
     }
     return false;
 }
+
+bool SessionView::supported_plan() const { return supported_session_route(*draft_, instance()); }
 
 bool SessionView::change_instance(InstanceField field, int direction)
 {
@@ -222,10 +222,10 @@ bool SessionView::change_instance(InstanceField field, int direction)
     }
     case InstanceField::channel: {
         if (!editable_channel()) return false;
-        const auto channel = item.route.channel.value_or(hub_channels);
-        item.route.channel = channel < hub_channels ?
-            static_cast<unsigned>(advance(static_cast<int>(channel), direction, hub_channels)) :
-            (direction > 0 ? 0 : hub_channels - 1);
+        const auto channel = item.route.channel.value_or(pahub_channels);
+        item.route.channel = channel < pahub_channels ?
+            static_cast<unsigned>(advance(static_cast<int>(channel), direction, pahub_channels)) :
+            (direction > 0 ? 0 : pahub_channels - 1);
         break;
     }
     case InstanceField::setting: {

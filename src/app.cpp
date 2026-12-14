@@ -135,13 +135,15 @@ bool App::handle_env(Key key, EnvTime now)
 bool App::tick(EnvTime now)
 {
     if (unit_mock_) return unit_mock_->advance(now);
+    if (screen_ == Screen::sessions) return sessions_.tick_explorer(now);
     return screen_ == Screen::envii && env_session_.advance(now);
 }
 
 int App::wait_ms(EnvTime now) const
 {
     const auto next = unit_mock_ ? unit_mock_->wakeup() :
-                      screen_ == Screen::envii ? env_session_.wakeup() : std::nullopt;
+                      screen_ == Screen::envii ? env_session_.wakeup() :
+                      screen_ == Screen::sessions ? sessions_.explorer_wakeup() : std::nullopt;
     if (!next) {
         return -1;
     }
@@ -159,10 +161,10 @@ bool App::dispatch(Key key, EnvTime now)
     }
     if (screen_ == Screen::sessions) {
         if (key == Key::back) {
-            if (!sessions_.back()) screen_ = Screen::home;
+            if (!sessions_.back(now)) screen_ = Screen::home;
             return true;
         }
-        return sessions_.handle(key);
+        return sessions_.handle(key, now);
     }
     if (screen_ == Screen::diagnostics) {
         if (key == Key::back) {

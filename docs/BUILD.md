@@ -40,8 +40,12 @@ The 320 × 170 PPMs include ENV-II and Lab Sessions states for all six
 appearance combinations, including the builder, module picker, instance
 editor and confirmations. ZML-07AB also captures the six module mock screens
 and an offline LED plan in each appearance. ZML-07CD adds captures of the
-remaining five mock screens, including the Cap LoRa-1262 radio and GNSS views. See the [ENV-II implementation record](ENV-II.md) and
-[Lab Sessions controls and persistence](LAB-SESSIONS.md).
+remaining five mock screens, including the Cap LoRa-1262 radio and GNSS views.
+ZML-06C captures the Explorer topology, inspect and readiness screens,
+including both Missing icon animation phases, in all six appearances.
+[ENV-II implementation record](ENV-II.md)
+[Lab Sessions controls and persistence](LAB-SESSIONS.md)
+[Session Explorer controls and owner QA](SESSION-EXPLORER.md)
 
 ### Keyboard and appearance
 
@@ -67,8 +71,9 @@ In **Bus Diagnostics**, Z requests a snapshot. F/X chooses a row, Enter opens
 it and Esc goes back. The desktop and headless GUI use a labelled mock. See
 the [diagnostics metadata allowlist](BUS-DIAGNOSTICS.md#metadata-allowlist).
 
-In **Lab Sessions**, Enter opens a template or edits its name. During text
-entry, letters and digits type instead of navigating. Backspace deletes
+In **Lab Sessions**, **Open session** opens the read-only Explorer and
+**Edit setup** opens the Builder. During text entry, letters and digits type
+instead of navigating. Backspace deletes
 characters and Esc cancels unpublished changes. See [Lab Sessions](LAB-SESSIONS.md) for
 keyboard modifiers, storage and the scope of owner acceptance.
 
@@ -312,6 +317,25 @@ consumption. The cause of the first paused CPU result is unverified. RSS did
 not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
+
+## ZML-06C owner acceptance
+
+On 2026-12-14, the owner reported **10/10 PASS** for the Session Explorer
+mock GUI on Cardputer Zero.
+
+| Field | Artifact tested by the owner |
+| --- | --- |
+| Commit | `cdff1849978ea2aa3920702d28b732d2be7d9251` |
+| Build | Original Cardputer Zero ARM64 Release cross-build |
+| Size | 455992 bytes |
+| SHA-256 | `4a440f0ee42382583e343f65d263db8289817f7385d858c109529ce0a4d9e185` |
+
+The owner ran the synthetic **Explorer QA bench** in isolated tmpfs with
+all external units and Caps disconnected. APPLaunch was restored, LCD and
+built-in keyboard operation were confirmed, and staging cleanup was completed.
+No live peripheral verification was performed.
+[Explorer owner checklist](SESSION-EXPLORER.md#combined-owner-checklist) ·
+[PR #9](https://github.com/looden-development/zero-module-lab/pull/9)
 
 ## ZML-07CD owner acceptance
 

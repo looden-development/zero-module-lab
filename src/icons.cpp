@@ -1,5 +1,7 @@
 #include "app.hpp"
 
+#include <algorithm>
+
 namespace zml {
 
 // Original 16 × 16 bitmap silhouettes. Bit 0 is the leftmost pixel.
@@ -39,5 +41,12 @@ const std::array<Module, 12> modules{{
     {"m5stack.lora-1262", "M5Stack Cap LoRa-1262", "LoRa and GNSS diagnostics.",
      {0x0000, 0x1004, 0x1414, 0x280a, 0x288a, 0x2412, 0x1494, 0x1084, 0x0080, 0x0080, 0x0080, 0x0080, 0x0080, 0x0080, 0x07f0, 0x0000}, ModuleType::lora},
 }};
+
+const Module* catalog_entry(std::string_view id)
+{
+    const auto item = std::find_if(modules.begin(), modules.end(),
+                                   [id](const auto& module) { return module.id == id; });
+    return item != modules.end() ? &*item : nullptr;
+}
 
 } // namespace zml

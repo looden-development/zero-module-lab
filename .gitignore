@@ -86,3 +86,8 @@ Testing/
 id_rsa
 id_ecdsa
 id_ed25519
+
+# Local ZML profiles and session data; only the synthetic QA fixture is tracked
+appearance.conf
+*.zml
+!/tests/fixtures/zml-06c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.zml
