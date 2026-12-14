@@ -68,10 +68,11 @@ electrical compatibility or output activation has been verified by this batch.
 [Owner acceptance, variants and simulator limits](docs/MODULE-MOCKS-07CD.md#cardputer-zero-owner-acceptance)
 
 ZML-06C adds **Open session** for exploring saved topology, inspecting
-instances and simulating availability and readiness. No saved setup is
-rewritten. Continue opens a summary, not a session runtime. Physical owner
-QA for Explorer is pending. Active hardware access remains blocked.
-[Session Explorer and owner checklist](docs/SESSION-EXPLORER.md)
+instances and simulating availability and readiness. Saved setups are
+read-only in Explorer, and Continue opens a summary. The owner reported
+**10/10 PASS** for the Cardputer Zero mock GUI on 2026-12-14. Active
+peripheral access remains blocked.
+[Session Explorer and owner acceptance](docs/SESSION-EXPLORER.md)
 
 ## Build and test
 

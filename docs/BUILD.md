@@ -318,6 +318,25 @@ not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
+## ZML-06C owner acceptance
+
+On 2026-12-14, the owner reported **10/10 PASS** for the Session Explorer
+mock GUI on Cardputer Zero.
+
+| Field | Artifact tested by the owner |
+| --- | --- |
+| Commit | `cdff1849978ea2aa3920702d28b732d2be7d9251` |
+| Build | Original Cardputer Zero ARM64 Release cross-build |
+| Size | 455992 bytes |
+| SHA-256 | `4a440f0ee42382583e343f65d263db8289817f7385d858c109529ce0a4d9e185` |
+
+The owner ran the synthetic **Explorer QA bench** in isolated tmpfs with
+all external units and Caps disconnected. APPLaunch was restored, LCD and
+built-in keyboard operation were confirmed, and staging cleanup was completed.
+No live peripheral verification was performed.
+[Explorer owner checklist](SESSION-EXPLORER.md#combined-owner-checklist) ·
+[PR #9](https://github.com/looden-development/zero-module-lab/pull/9)
+
 ## ZML-07CD owner acceptance
 
 **ZML-07CD — ACCEPTED / ACTIVE HARDWARE ACCESS BLOCKED**

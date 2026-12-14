@@ -2,8 +2,11 @@
 
 The reviewed application candidate is `cdff1849978ea2aa3920702d28b732d2be7d9251`
 in [PR #9](https://github.com/looden-development/zero-module-lab/pull/9).
-The handoff commit adds only documentation and QA tooling. Physical Explorer
-owner QA is pending.
+On 2026-12-14, the owner reported **10/10 PASS** for the Cardputer Zero
+mock GUI. The synthetic **Explorer QA bench** ran in isolated tmpfs with
+all external units and Caps disconnected. APPLaunch was restored, its LCD
+and built-in keyboard worked, and staging cleanup was completed.
+[Acceptance record and tested artifact](../BUILD.md#zml-06c-owner-acceptance)
 
 Use the [ten-point combined checklist](../SESSION-EXPLORER.md#combined-owner-checklist).
 Desktop and Cardputer Zero mock-GUI results are separate. Neither establishes

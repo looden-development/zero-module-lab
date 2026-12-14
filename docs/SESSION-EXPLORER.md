@@ -93,7 +93,17 @@ so they do not obscure the Required checks.
 10. Verify Esc/Backspace navigation back to Home. Exit with **6**, then
     confirm APPLaunch is restored and both its LCD and keyboard work.
 
-This checks the new GUI and mock behavior only. Previous module, Builder
-and Foundation acceptance is not repeated. Physical owner acceptance
-for Explorer is pending.
+## Cardputer Zero owner acceptance
+
+On 2026-12-14, the owner reported **10/10 PASS** on the combined checklist
+for the Cardputer Zero mock GUI. The tested commit was
+`cdff1849978ea2aa3920702d28b732d2be7d9251`. The original ARM64 Release
+cross-build was 455992 bytes with SHA-256
+`4a440f0ee42382583e343f65d263db8289817f7385d858c109529ce0a4d9e185`.
+
+The owner used the synthetic **Explorer QA bench** in isolated tmpfs with
+all external units and Caps disconnected. APPLaunch was restored, the owner
+confirmed that its LCD and built-in keyboard worked, and staging cleanup
+was completed. No live peripheral verification was performed.
+[Build acceptance record](BUILD.md#zml-06c-owner-acceptance) ·
 [Owner-operated APPLaunch handoff](BUILD.md#owner-operated-applaunch-handoff)
