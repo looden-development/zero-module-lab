@@ -102,8 +102,8 @@ public:
     bool has_preview() const { return !(preview_ == saved_); }
     SaveStatus save_status() const { return save_status_; }
     EnvRoute env_route_choice() const { return env_route_choice_; }
-    EnvMetric env_metric() const { return env_metric_; }
-    const EnvSession& env_session() const { return env_session_; }
+    EnvMetric env_metric() const { return env_.metric; }
+    const EnvSession& env_session() const { return env_.session; }
     const std::optional<UnitMock>& unit_mock() const { return unit_mock_; }
     const BusView& diagnostics() const { return diagnostics_; }
     void use_device_metadata() { diagnostics_.use_device_metadata(); }
@@ -115,7 +115,6 @@ private:
     bool handle_catalog(Key key);
     bool handle_settings(Key key);
     bool handle_env_details(Key key);
-    bool handle_env(Key key, EnvTime now);
 
     std::filesystem::path config_;
     Preferences saved_;
@@ -126,10 +125,8 @@ private:
     int module_ = 0;
     int first_module_ = 0;
     int setting_ = 0;
-    MockEnvTransport env_mock_;
-    EnvSession env_session_{env_mock_};
+    EnvMockView env_;
     EnvRoute env_route_choice_ = EnvRoute::mock;
-    EnvMetric env_metric_ = EnvMetric::temperature;
     std::optional<UnitMock> unit_mock_;
     BusProvider bus_fixture_;
     BusView diagnostics_;

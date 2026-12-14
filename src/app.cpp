@@ -18,7 +18,7 @@ int step(Key key, Key previous, Key next)
 
 App::App(std::filesystem::path config, MockEnvTransport::Scenario mock, BusProvider fixture,
          std::filesystem::path sessions)
-    : config_(std::move(config)), saved_(load_preferences(config_)), preview_(saved_), env_mock_(mock),
+    : config_(std::move(config)), saved_(load_preferences(config_)), preview_(saved_), env_(mock),
       bus_fixture_(fixture), sessions_(std::move(sessions))
 {
 }
@@ -100,9 +100,9 @@ bool App::handle_settings(Key key)
 bool App::handle_env_details(Key key)
 {
     if (key == Key::enter) {
-        env_mock_.reset();
-        env_session_.select(env_route_choice_);
-        env_metric_ = EnvMetric::temperature;
+        env_.transport.reset();
+        env_.session.select(env_route_choice_);
+        env_.metric = EnvMetric::temperature;
         screen_ = Screen::envii;
         return true;
     }
@@ -113,37 +113,37 @@ bool App::handle_env_details(Key key)
     return std::exchange(env_route_choice_, route) != route;
 }
 
-bool App::handle_env(Key key, EnvTime now)
+bool EnvMockView::handle(Key key, EnvTime now)
 {
-    if (env_session_.route() != EnvRoute::mock) {
+    if (session.route() != EnvRoute::mock) {
         return false;
     }
     if (key == Key::enter) {
-        if (env_session_.state() == EnvState::failed) {
-            env_mock_.reset();
+        if (session.state() == EnvState::failed) {
+            transport.reset();
         }
-        return env_session_.toggle(now);
+        return session.toggle(now);
     }
     const int direction = step(key, Key::left, Key::right);
     if (direction == 0) {
         return false;
     }
-    env_metric_ = static_cast<EnvMetric>((static_cast<int>(env_metric_) + direction + 3) % 3);
+    metric = static_cast<EnvMetric>((static_cast<int>(metric) + direction + 3) % 3);
     return true;
 }
 
 bool App::tick(EnvTime now)
 {
     if (unit_mock_) return unit_mock_->advance(now);
-    if (screen_ == Screen::sessions) return sessions_.tick_explorer(now);
-    return screen_ == Screen::envii && env_session_.advance(now);
+    if (screen_ == Screen::sessions) return sessions_.tick(now);
+    return screen_ == Screen::envii && env_.session.advance(now);
 }
 
 int App::wait_ms(EnvTime now) const
 {
     const auto next = unit_mock_ ? unit_mock_->wakeup() :
-                      screen_ == Screen::envii ? env_session_.wakeup() :
-                      screen_ == Screen::sessions ? sessions_.explorer_wakeup() : std::nullopt;
+                      screen_ == Screen::envii ? env_.session.wakeup() :
+                      screen_ == Screen::sessions ? sessions_.wakeup() : std::nullopt;
     if (!next) {
         return -1;
     }
@@ -183,7 +183,7 @@ bool App::dispatch(Key key, EnvTime now)
     }
     if (key == Key::back) {
         if (screen_ == Screen::envii) {
-            env_session_.stop();
+            env_.session.stop();
             screen_ = Screen::details;
         } else if (screen_ == Screen::unit_mock) {
             unit_mock_.reset();
@@ -209,7 +209,7 @@ bool App::dispatch(Key key, EnvTime now)
     }
     if (screen_ == Screen::unit_mock) return unit_mock_->handle(key, now);
     if (screen_ == Screen::envii) {
-        return handle_env(key, now);
+        return env_.handle(key, now);
     }
     return false;
 }

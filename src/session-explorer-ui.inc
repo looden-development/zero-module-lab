@@ -15,7 +15,8 @@ std::string explorer_route(const LabInstance& item, const ExplorerNode& node)
 {
     std::string label;
     switch (item.route.kind) {
-    case RouteKind::unspecified: return "Unassigned";
+    case RouteKind::unspecified:
+        return node.observation == Availability::local_mock ? "Unassigned / Local mock" : "Unassigned";
     case RouteKind::grove: label = "Grove"; break;
     case RouteKind::ext: label = "EXT (unverified)"; break;
     case RouteKind::parent: label = item.route.channel ? "CH" + std::to_string(*item.route.channel) : "No channel"; break;
@@ -43,6 +44,31 @@ void topology_edge(Canvas& c, bool dashed, int x, int begin, int end, bool verti
         if (vertical) c.line(x, p, x, stop, color);
         else c.line(p, x, stop, x, color);
     }
+}
+
+void draw_instance_row(Canvas& c, const LabSession& setup, int index, const ExplorerNode& node,
+                       int x, int y, bool focused, std::string_view status, bool bright, int height)
+{
+    const auto& item = setup.instances[index];
+    const auto* module = catalog_entry(item.type_id);
+    const auto color = explorer_color(c, node.effective);
+    const int status_left = 303 - text_width(c.theme.body, status);
+    c.box(x, y, 310 - x, height, focused);
+    const int second = y + height - 13;
+    if (module) {
+        const auto ink = node.effective == Availability::missing && !bright ?
+                         c.theme.muted : color;
+        c.bitmap(x + 5, y + (height - 16) / 2, module->icon, ink);
+    } else c.text(x + 8, y + 1, "?", c.theme.muted);
+    c.fit(x + 24, y - 2, status_left - x - 27, instance_label(setup, index, module), c.theme.text);
+    c.right(303, y - 2, status, color);
+    auto route = explorer_route(item, node);
+    if (node.parent >= 0) {
+        const auto& parent = setup.instances[node.parent];
+        route += " via " + instance_label(setup, node.parent, catalog_entry(parent.type_id));
+    }
+    c.fit(x + 24, second, 268 - x - 24, route, c.theme.muted);
+    c.right(303, second, node.required ? "REQ" : "OPT", c.theme.muted);
 }
 
 void draw_explorer_topology(Canvas& c, const LabSession& setup, const SessionExplorer& explorer)
@@ -88,27 +114,9 @@ void draw_explorer_topology(Canvas& c, const LabSession& setup, const SessionExp
     for (int row = first; row < last; ++row) {
         const int index = explorer.ordered_index(row);
         const auto& node = explorer.node(index);
-        const auto& item = setup.instances[index];
-        const auto* module = catalog_entry(item.type_id);
         const int x = card_x(node), y = row_y(row);
-        const auto color = explorer_color(c, node.effective);
-        const auto status = node.known ? availability_label(node.effective) : "Unknown type";
-        const int status_left = 303 - text_width(c.theme.body, status);
-        c.box(x, y, 310 - x, 21, explorer.focus() == row + explorer_toolbar_rows);
-        if (module) {
-            const auto ink = node.effective == Availability::missing && !explorer.pulse_bright() ?
-                             c.theme.muted : color;
-            c.bitmap(x + 5, y + 2, module->icon, ink);
-        } else c.text(x + 8, y + 1, "?", c.theme.muted);
-        c.fit(x + 24, y - 2, status_left - x - 27, instance_label(setup, index, module), c.theme.text);
-        c.right(303, y - 2, status, color);
-        auto route = explorer_route(item, node);
-        if (node.parent >= 0) {
-            const auto& parent = setup.instances[node.parent];
-            route += " via " + instance_label(setup, node.parent, catalog_entry(parent.type_id));
-        }
-        c.fit(x + 24, y + 8, 268 - x - 24, route, c.theme.muted);
-        c.right(303, y + 8, node.required ? "REQ" : "OPT", c.theme.muted);
+        draw_instance_row(c, setup, index, node, x, y, explorer.focus() == row + explorer_toolbar_rows,
+                          node.known ? availability_label(node.effective) : "Unknown type", explorer.pulse_bright(), 21);
     }
     c.footer("F/X Focus  Z/C Page  Enter Open  Esc Back");
 }
@@ -142,7 +150,8 @@ void draw_explorer_instance(Canvas& c, const LabSession& setup, const SessionExp
         c.text(16, 69, "Transient only. Saved setup unchanged.", c.theme.muted);
         const auto draft = explorer.observation_draft();
         session_row(c, 91, "Observation", true, availability_label(draft));
-        c.text(16, 119, "Present does not validate wiring.", c.theme.muted);
+        c.text(16, 119, node.allows_local_mock ? "Local mock runs without a route." :
+               "Present does not validate wiring.", c.theme.muted);
         c.footer("Z/C Change  Enter Confirm  Esc Cancel");
         return;
     }
@@ -168,7 +177,8 @@ void draw_explorer_instance(Canvas& c, const LabSession& setup, const SessionExp
         c.fit(14, 103, 292, "Unsupported config v" + std::to_string(item.configuration.version) + " kept (" +
               std::to_string(item.configuration.data.size()) + " bytes)", c.theme.warning);
     } else c.text(14, 103, "No saved module settings", c.theme.muted);
-    c.text(14, 121, node.known ? "Read-only setup. Live access blocked." : "Unknown module type. Kept as saved.", c.theme.muted);
+    c.text(14, 121, node.allows_local_mock ? "Select Local mock to run unassigned." :
+           node.known ? "Read-only setup. Live access blocked." : "Unknown module type. Kept as saved.", c.theme.muted);
     c.footer(node.known ? "Enter Edit mock observation  Esc Back" : "Esc/Backspace Back");
 }
 
@@ -192,12 +202,16 @@ void draw_explorer_readiness(Canvas& c, const SessionExplorer& explorer)
     count(13, 98, "Unknown obs", totals.unknown_observations, c.theme.muted);
     count(160, 98, "Plan warnings", totals.topology_warnings, c.theme.muted);
     if (summary) {
-        c.text(13, 123, "Summary only. No session execution.", c.theme.warning);
+        if (explorer.can_start()) session_row(c, 121, "Start mock session", true);
+        else c.text(13, 123, "No usable mock instances", c.theme.warning);
+        c.footer(explorer.can_start() ? "Enter Start  Esc Back" : "Esc/Backspace Back");
     } else if (status == ExplorerReadiness::ready || status == ExplorerReadiness::optional_gap) {
-        session_row(c, 121, status == ExplorerReadiness::optional_gap ? "Continue anyway" : "Continue", true, "Summary only");
-    } else c.text(13, 123, "No execution. Live access blocked.", c.theme.muted);
-    c.footer(!summary && (status == ExplorerReadiness::ready || status == ExplorerReadiness::optional_gap) ?
-             "Enter Open summary  Esc Back" : "Esc/Backspace Back");
+        session_row(c, 121, status == ExplorerReadiness::optional_gap ? "Continue anyway" : "Continue", true, "Summary");
+        c.footer("Enter Open summary  Esc Back");
+    } else {
+        c.text(13, 123, "Live access blocked.", c.theme.muted);
+        c.footer("Esc/Backspace Back");
+    }
 }
 
 void draw_session_explorer(Canvas& c, const LabSession& setup, const SessionExplorer& explorer)

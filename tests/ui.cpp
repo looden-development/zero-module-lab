@@ -585,7 +585,28 @@ void explorer_appearance(const fs::path& config, const fs::path& screenshots, co
     capture(ExplorerPage::readiness, "readiness");
     keys({Key::enter});
     capture(ExplorerPage::summary, "summary");
-    keys({Key::back, Key::back, Key::up, Key::enter, Key::down, Key::down, Key::enter});
+    auto runtime_image = [&](RuntimePage page, const char* name) {
+        const auto* runtime = app.sessions().runtime();
+        check(runtime && runtime->page() == page, "Render the expected runtime page");
+        Frame frame;
+        render(app, frame);
+        if (!screenshots.empty()) image(screenshots / (prefix + "-runtime-" + name + ".ppm"), frame);
+        return frame;
+    };
+    keys({Key::enter, Key::down, Key::down});
+    runtime_image(RuntimePage::workspace, "missing");
+    keys({Key::right});
+    runtime_image(RuntimePage::workspace, "unavailable");
+    keys({Key::back, Key::down, Key::enter, Key::up, Key::enter, Key::up, Key::enter,
+          Key::up, Key::enter, Key::enter, Key::enter});
+    runtime_image(RuntimePage::workspace, "workspace");
+    keys({Key::down, Key::enter});
+    const auto first = runtime_image(RuntimePage::module, "env-1");
+    keys({Key::back, Key::down, Key::enter});
+    check(first != runtime_image(RuntimePage::module, "env-2"), "Distinct ENV-II instances");
+    keys({Key::back, Key::back});
+    runtime_image(RuntimePage::stop, "stop");
+    keys({Key::down, Key::enter, Key::up, Key::enter, Key::down, Key::down, Key::down, Key::enter});
     capture(ExplorerPage::topology, "hub");
 }
 

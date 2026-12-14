@@ -668,12 +668,11 @@ void draw_unit(Canvas& c, UnitRows& rows, const RgbMock& model)
 
 #include "unit-expansion-ui.inc"
 
-void draw_unit_mock(Canvas& c, const App& app)
+void draw_unit_mock(Canvas& c, const Module& module, const UnitMock& mock, std::string_view instance = {})
 {
-    const auto& module = modules[app.module_index()];
-    const auto& mock = *app.unit_mock();
     c.bitmap(11, 28, module.icon, c.theme.accent);
-    const auto title = module.type == ModuleType::flashlight ? without_prefix(module.name, "M5Stack ") : module.name;
+    const auto title = !instance.empty() ? instance :
+                       module.type == ModuleType::flashlight ? without_prefix(module.name, "M5Stack ") : module.name;
     c.fit(34, 28, 228, title, c.theme.text, true);
     c.right(309, 28, "MOCK", c.theme.warning);
     c.box(10, 52, 116, 95);
@@ -724,12 +723,12 @@ void draw_env_graph(Canvas& c, const EnvSession& session, EnvMetric metric)
     c.right(309, 135, duration, c.theme.muted);
 }
 
-void draw_envii(Canvas& c, const App& app)
+void draw_envii(Canvas& c, const Module& module, const EnvSession& session, EnvMetric graph,
+                std::string_view instance = {})
 {
-    const auto& session = app.env_session();
     const auto state = session.state();
-    c.bitmap(11, 28, modules[app.module_index()].icon, c.theme.accent);
-    c.text(33, 28, "ENV-II", c.theme.text, true);
+    c.bitmap(11, 28, module.icon, c.theme.accent);
+    c.text(33, 28, instance.empty() ? "ENV-II" : instance, c.theme.text, true);
     if (state == EnvState::blocked) {
         c.right(309, 29, "BLOCKED", c.theme.error);
         c.box(10, 52, 300, 78);
@@ -747,7 +746,7 @@ void draw_envii(Canvas& c, const App& app)
         const auto metric = static_cast<EnvMetric>(i);
         const auto reading = session.reading(metric);
         const auto health = metric == EnvMetric::pressure ? session.bmp_health() : session.sht_health();
-        const bool selected = app.env_metric() == metric;
+        const bool selected = graph == metric;
         const int x = 10 + 101 * static_cast<int>(i);
         c.box(x, 48, 98, 36, selected);
         c.text(x + 9, 49, labels[i], selected ? c.theme.accent : c.theme.muted);
@@ -783,14 +782,53 @@ void draw_envii(Canvas& c, const App& app)
         color = c.theme.warning;
     }
     c.text(12, 85, status, color);
-    draw_env_graph(c, session, app.env_metric());
+    draw_env_graph(c, session, graph);
     switch (state) {
     case EnvState::ready: c.footer("Z/C Graph   Enter Start   Esc Back"); break;
-    case EnvState::running: c.footer("Z/C Graph   Enter Pause   Esc Stop"); break;
-    case EnvState::paused: c.footer("Z/C Graph   Enter Resume   Esc Stop"); break;
+    case EnvState::running: c.footer(instance.empty() ? "Z/C Graph   Enter Pause   Esc Stop" : "Z/C Graph   Enter Pause   Esc Back"); break;
+    case EnvState::paused: c.footer(instance.empty() ? "Z/C Graph   Enter Resume   Esc Stop" : "Z/C Graph   Enter Resume   Esc Back"); break;
     case EnvState::failed: c.footer("Z/C Graph   Enter Retry   Esc Back"); break;
     case EnvState::blocked: break;
     }
+}
+
+void draw_runtime(Canvas& c, const LabSession& setup, const SessionRuntime& runtime)
+{
+    if (runtime.page() == RuntimePage::module) {
+        const auto& row = runtime.row(runtime.focus());
+        const auto* module = catalog_entry(setup.instances[row.saved_index].type_id);
+        const auto label = instance_label(setup, row.saved_index, module);
+        if (const auto* env = row.env()) draw_envii(c, *module, env->session, env->metric, label);
+        else draw_unit_mock(c, *module, *row.unit(), label);
+        return;
+    }
+    const bool stopping = runtime.page() == RuntimePage::stop;
+    c.right(308, 29, "MOCK", c.theme.warning);
+    if (stopping) {
+        c.text(11, 28, "Stop session?", c.theme.text, true);
+        c.fit(12, 46, 296, setup.name, c.theme.accent);
+        c.text(12, 67, "Discard all mock changes and history?", c.theme.warning);
+        session_row(c, 91, "Cancel", !runtime.confirm_stop());
+        session_row(c, 112, "Stop session", runtime.confirm_stop());
+        c.footer("F/X Select  Enter Confirm  Esc Cancel");
+        return;
+    }
+    const int size = runtime.size();
+    c.fit(11, 28, 246, setup.name, c.theme.text, true);
+    c.box(10, 47, 108, 18, runtime.focus() == -1);
+    c.text(16, 48, "Stop session", c.theme.text);
+    c.text(128, 48, std::to_string(runtime.available()) + "/" + std::to_string(size) + " available", c.theme.accent);
+    c.right(308, 48, "Page " + std::to_string(runtime.first() / explorer_page_rows + 1) + "/" +
+            std::to_string((size + explorer_page_rows - 1) / explorer_page_rows), c.theme.muted);
+    for (int i = runtime.first(); i < std::min(runtime.first() + explorer_page_rows, size); ++i) {
+        const auto& row = runtime.row(i);
+        draw_instance_row(c, setup, row.saved_index, row.node, 10, 68 + 27 * (i - runtime.first()),
+                          i == runtime.focus(), row.status(), true, 26);
+    }
+    if (runtime.focus() == -1) c.footer("F/X Focus  Enter Stop  Esc Stop");
+    else if (runtime.row(runtime.focus()).node.effective != Availability::present)
+        c.footer("F/X Focus  Z/C Page  Unavailable  Esc Stop");
+    else c.footer("F/X Focus  Z/C Page  Enter Open  Esc Stop");
 }
 
 std::string_view field(const MetaText& value)
@@ -1121,10 +1159,13 @@ void render(const App& app, Frame& frame)
     case Screen::home: draw_home(c, app.home_index()); break;
     case Screen::catalog: draw_catalog(c, app); break;
     case Screen::details: draw_details(c, modules[app.module_index()], app.env_route_choice()); break;
-    case Screen::envii: draw_envii(c, app); break;
-    case Screen::unit_mock: draw_unit_mock(c, app); break;
+    case Screen::envii: draw_envii(c, modules[app.module_index()], app.env_session(), app.env_metric()); break;
+    case Screen::unit_mock: draw_unit_mock(c, modules[app.module_index()], *app.unit_mock()); break;
     case Screen::diagnostics: draw_diagnostics(c, app.diagnostics()); break;
-    case Screen::sessions: draw_sessions(c, app.sessions()); break;
+    case Screen::sessions:
+        if (const auto* runtime = app.sessions().runtime()) draw_runtime(c, *app.sessions().selected(), *runtime);
+        else draw_sessions(c, app.sessions());
+        break;
     case Screen::settings: draw_settings(c, app); break;
     case Screen::about: draw_about(c); break;
     case Screen::exit: break;
