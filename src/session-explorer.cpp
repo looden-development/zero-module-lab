@@ -24,6 +24,9 @@ SessionExplorer::SessionExplorer(const LabSession& setup)
         node.known = module && module->type != ModuleType::catalog_only;
         node.plan = item.route.kind == RouteKind::unspecified ? ExplorerPlan::unassigned :
                     supported_session_route(setup, item) ? ExplorerPlan::supported : ExplorerPlan::legacy;
+        node.allows_local_mock = node.plan == ExplorerPlan::unassigned && module &&
+            (module->type == ModuleType::dual_button || module->type == ModuleType::rgb ||
+             module->type == ModuleType::flashlight || module->type == ModuleType::infrared);
         if (item.route.kind == RouteKind::parent) {
             if (const auto* parent = find_instance(setup, item.route.parent_id)) {
                 const auto index = parent - setup.instances.data();
@@ -55,6 +58,7 @@ void SessionExplorer::append_subtree(int index, int depth, int& next)
 
 void SessionExplorer::evaluate()
 {
+    if (page_ == ExplorerPage::summary) page_ = ExplorerPage::readiness;
     counts_ = {};
     counts_.total = size_;
     for (int i = 0; i < size_; ++i) {
@@ -67,7 +71,8 @@ void SessionExplorer::evaluate()
         const auto parent_state = parent ? parent->effective : Availability::present;
         node.path_supported = node.plan == ExplorerPlan::supported && (!parent || parent->path_supported);
         if (node.known) {
-            if (unavailable(node.observation)) node.effective = node.observation;
+            if (node.observation == Availability::local_mock) node.effective = Availability::present;
+            else if (unavailable(node.observation)) node.effective = node.observation;
             else if (unavailable(parent_state)) node.effective = Availability::unreachable;
             else if (node.observation == Availability::present) {
                 node.effective = node.path_supported ? parent_state : Availability::unreachable;
@@ -126,6 +131,7 @@ bool SessionExplorer::observe(std::string_view id, Availability observation)
     for (int i = 0; i < size_; ++i) {
         auto& node = nodes_[i];
         if (node.id != id || !node.known) continue;
+        if (observation == Availability::local_mock && !node.allows_local_mock) return false;
         node.observation = observation;
         scenario_ = ExplorerScenario::custom;
         evaluate();
@@ -210,7 +216,8 @@ bool SessionExplorer::handle(Key key, ExplorerTime now)
         break;
     case ExplorerPage::observation:
         if (horizontal) {
-            constexpr int count = static_cast<int>(availability_labels.size());
+            const int count = static_cast<int>(availability_labels.size()) -
+                              (node(inspected()).allows_local_mock ? 0 : 1);
             observation_draft_ = static_cast<Availability>((static_cast<int>(observation_draft_) + horizontal + count) % count);
             changed = true;
         } else if (key == Key::enter) {

@@ -10,7 +10,7 @@ namespace zml {
 
 enum class Key;
 using ExplorerTime = std::chrono::steady_clock::time_point;
-enum class Availability { unknown, present, missing, unreachable };
+enum class Availability { unknown, present, missing, unreachable, local_mock };
 enum class ExplorerPlan { supported, unassigned, legacy };
 enum class ExplorerScenario { all_present, optional_missing, required_missing, hub_unavailable, custom };
 enum class ExplorerPage { topology, scenarios, instance, observation, readiness, summary };
@@ -18,7 +18,7 @@ enum class ExplorerReadiness { empty, not_run, blocked, optional_gap, ready };
 
 inline constexpr int explorer_page_rows = 3;
 inline constexpr int explorer_toolbar_rows = 2;
-inline constexpr std::array<std::string_view, 4> availability_labels{"Unknown", "Present", "Missing", "Unreachable"};
+inline constexpr std::array<std::string_view, 5> availability_labels{"Unknown", "Present", "Missing", "Unreachable", "Local mock"};
 inline constexpr std::array<std::string_view, 5> explorer_scenarios{
     "All present", "Optional missing", "Required missing", "Hub unavailable", "Custom observations"};
 
@@ -29,6 +29,7 @@ struct ExplorerNode {
     ExplorerPlan plan = ExplorerPlan::unassigned;
     Availability observation = Availability::unknown;
     Availability effective = Availability::unknown;
+    bool allows_local_mock = false;
     bool known = false, required = false, hub = false, path_supported = false;
 };
 
@@ -65,6 +66,12 @@ public:
     const ExplorerNode& node(int saved_index) const { return nodes_[saved_index]; }
     const ExplorerCounts& counts() const { return counts_; }
     ExplorerReadiness readiness() const;
+    bool can_start() const
+    {
+        // Only Continue / Continue anyway acknowledges the current observations.
+        return page_ == ExplorerPage::summary && scenario_ && counts_.available > 0 &&
+               counts_.required_unavailable == 0;
+    }
 
 private:
     int scenario_target(ExplorerScenario scenario) const;

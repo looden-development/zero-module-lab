@@ -13,6 +13,7 @@ const LabSession* SessionView::selected() const
 
 void SessionView::reload(std::string_view id)
 {
+    runtime_.reset();
     explorer_.reset();
     inventory_ = store_.load();
     row_ = 0;
@@ -34,6 +35,7 @@ void SessionView::open()
 
 bool SessionView::back(ExplorerTime now)
 {
+    if (runtime_) return runtime_->handle(Key::back, now);
     if (page_ == SessionPage::list) return false;
     if (explorer_) {
         if (!explorer_->back(now)) {
@@ -150,7 +152,22 @@ void SessionView::start_explorer()
 
 bool SessionView::handle(Key key, ExplorerTime now)
 {
-    if (explorer_) return explorer_->handle(key, now);
+    if (runtime_) {
+        if (key == Key::enter && runtime_->confirm_stop()) {
+            runtime_.reset();
+            explorer_->back(now); // Summary to readiness
+            explorer_->back(now); // Restore topology and its visible pulse, if any
+            return true;
+        }
+        return runtime_->handle(key, now);
+    }
+    if (explorer_) {
+        if (key == Key::enter && explorer_->can_start()) {
+            runtime_ = std::make_unique<SessionRuntime>(*selected(), *explorer_);
+            return true;
+        }
+        return explorer_->handle(key, now);
+    }
     if (page_ >= SessionPage::setup) return handle_setup(key);
     if (page_ == SessionPage::editor) {
         if (key == Key::enter) return commit_edit();

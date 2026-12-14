@@ -11,6 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "tools/qa/zml-06c/zml-06c-qa.sh"
+STAGE_PREFIX = "zml-06c-qa"
 FIXTURE = ROOT / "tests/fixtures/zml-06c/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.zml"
 
 MOCK = r'''
@@ -132,7 +133,7 @@ def replace_copy(dest, text, arm_binary, substitute):
         if text.count(original) != 1:
             raise AssertionError(f"Supervisor test rewrite did not match exactly once: {original}")
         text = text.replace(original, replacement)
-    (dest / "zml-06c-qa.sh").write_text(text)
+    (dest / HELPER.name).write_text(text)
 
 def wait_for(get, for_seconds=6):
     deadline = time.monotonic() + for_seconds
@@ -186,7 +187,7 @@ def run_tests(base, build):
     def stage(arm=False):
         nonlocal stage_n
         stage_n += 1
-        path = base / f"zml-06c-qa.{stage_n:08d}"
+        path = base / f"{STAGE_PREFIX}.{stage_n:08d}"
         path.mkdir(mode=0o700)
         shutil.copyfile(arm_binary if arm else compiled, path / "zero-module-lab")
         replace_copy(path, raw, arm_binary, substitute=not arm)
@@ -200,7 +201,7 @@ def run_tests(base, build):
                     XDG_DATA_HOME=str(production), XDG_CONFIG_HOME=str(production))
 
     def cmd(path, *args, **kwargs):
-        return sp.run(["bash", str(path / "zml-06c-qa.sh"), *args], env=context(path, **kwargs),
+        return sp.run(["bash", str(path / HELPER.name), *args], env=context(path, **kwargs),
                       text=True, capture_output=True, timeout=8)
 
     def state_ready():
@@ -216,7 +217,7 @@ def run_tests(base, build):
         state_ready()
         log = state / "terminal"
         with log.open("w") as terminal:
-            with sp.Popen(["bash", str(path / "zml-06c-qa.sh"), mode], env=context(path, action, scenario),
+            with sp.Popen(["bash", str(path / HELPER.name), mode], env=context(path, action, scenario),
                           stdout=terminal, stderr=sp.STDOUT, start_new_session=True) as proc:
                 try:
                     if stop != "automatic":
@@ -345,7 +346,7 @@ def run_tests(base, build):
         assert cmd(main, "cleanup", scenario="nested").returncode != 0 and snapshot(main / "data") == saved
         other = base / "other"
         other.mkdir(mode=0o700)
-        shutil.copyfile(main / "zml-06c-qa.sh", other / "zml-06c-qa.sh")
+        shutil.copyfile(main / HELPER.name, other / HELPER.name)
         assert cmd(other, "cleanup").returncode != 0 and other.exists()
         (main / "outward-link").symlink_to(production, target_is_directory=True)
         result = cmd(main, "cleanup")
@@ -359,7 +360,11 @@ def run_tests(base, build):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path, help="candidate build root from the owner QA guide")
+    parser.add_argument("--runtime", action="store_true", help="test the packaged ZML-06D supervisor")
     args = parser.parse_args()
+    if args.runtime:
+        HELPER = args.build.resolve() / "owner-qa/zml-06d-qa.sh"
+        STAGE_PREFIX = "zml-06d-qa"
     if os.getuid() == 0 or not __debug__:
         parser.error("run unprivileged with Python assertions enabled")
     with tempfile.TemporaryDirectory(prefix="zml06c-local-") as tmp:

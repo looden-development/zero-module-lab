@@ -28,6 +28,7 @@ add_library(zml-app STATIC
     src/lab-sessions.cpp
     src/session-builder.cpp
     src/session-explorer.cpp
+    src/session-runtime.cpp
     src/session-module-plans.cpp
     src/session-store.cpp
     src/session-view.cpp
@@ -114,6 +115,11 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     target_link_libraries(zml-explorer-tests PRIVATE zml-app)
     add_test(NAME sessions.explorer COMMAND zml-explorer-tests)
     set_tests_properties(sessions.explorer PROPERTIES TIMEOUT 15)
+
+    add_executable(zml-runtime-tests tests/session-runtime.cpp)
+    target_link_libraries(zml-runtime-tests PRIVATE zml-app)
+    add_test(NAME sessions.runtime COMMAND zml-runtime-tests)
+    set_tests_properties(sessions.runtime PROPERTIES TIMEOUT 15)
 
     add_executable(zml-unit-mock-tests tests/unit-mocks.cpp)
     target_link_libraries(zml-unit-mock-tests PRIVATE zml-app)

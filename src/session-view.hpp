@@ -1,6 +1,6 @@
 #pragma once
 
-#include "session-explorer.hpp"
+#include "session-runtime.hpp"
 
 #include <memory>
 
@@ -41,8 +41,13 @@ public:
     // False means Esc on the list should return to Home.
     bool back(ExplorerTime now = std::chrono::steady_clock::now());
     bool handle(Key key, ExplorerTime now = std::chrono::steady_clock::now());
-    bool tick_explorer(ExplorerTime now) { return explorer_ && explorer_->tick(now); }
-    std::optional<ExplorerTime> explorer_wakeup() const { return explorer_ ? explorer_->wakeup() : std::nullopt; }
+    bool tick(ExplorerTime now) { return runtime_ ? runtime_->tick(now) : explorer_ && explorer_->tick(now); }
+    std::optional<ExplorerTime> wakeup() const
+    {
+        if (runtime_) return runtime_->wakeup();
+        return explorer_ ? explorer_->wakeup() : std::nullopt;
+    }
+    const SessionRuntime* runtime() const { return runtime_.get(); }
     const SessionExplorer* explorer() const { return explorer_.get(); }
     bool text(std::string_view input);
 
@@ -92,6 +97,7 @@ private:
     std::string name_;
     std::optional<LabSession> draft_;
     std::unique_ptr<SessionExplorer> explorer_;
+    std::unique_ptr<SessionRuntime> runtime_;
     int row_ = 0;
     int first_ = 0;
     int action_ = 0;
