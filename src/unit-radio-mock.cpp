@@ -14,6 +14,12 @@ void increment(unsigned& count)
 }
 }
 
+LoraMock::LoraMock(LoraBandwidth bandwidth)
+{
+    const auto it = std::find(bandwidths.begin(), bandwidths.end(), bandwidth.khz);
+    if (it != bandwidths.end()) bw_ = static_cast<unsigned>(it - bandwidths.begin());
+}
+
 std::optional<LoraMock::Packet> LoraMock::packet() const
 {
     if (radio_ != Radio::rx_done) return {};

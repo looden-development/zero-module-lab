@@ -1,5 +1,6 @@
 #include "app.hpp"
 
+#include <cassert>
 #include <utility>
 
 namespace zml {
@@ -13,13 +14,14 @@ SessionRuntime::SessionRuntime(const LabSession& setup, const SessionExplorer& e
         row.node = explorer.node(row.saved_index);
         if (row.node.effective != Availability::present) continue;
         const auto& item = setup.instances[row.saved_index];
+        assert(item.id == row.node.id);
         const auto type = catalog_entry(item.type_id)->type;
         if (type == ModuleType::envii) {
             auto& env = row.model.emplace<EnvMockView>();
             env.session.select(EnvRoute::mock);
             env.metric = instance_graph(item).value_or(EnvMetric::temperature);
         } else {
-            row.model.emplace<UnitMock>(type);
+            row.model.emplace<UnitMock>(type, instance_unit_setting(item));
         }
     }
 }

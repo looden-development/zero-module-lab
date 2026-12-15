@@ -28,6 +28,8 @@ std::optional<EnvMetric> instance_graph(const LabInstance& instance);
 bool supports_led_plan(std::string_view type_id);
 std::optional<int> instance_led_preset(const LabInstance& instance);
 
+UnitSetting instance_unit_setting(const LabInstance& instance);
+
 struct ExpansionPlan { std::string_view label; std::string value; };
 bool supports_expansion_plan(std::string_view type_id);
 std::optional<ExpansionPlan> instance_expansion_plan(const LabInstance& instance);

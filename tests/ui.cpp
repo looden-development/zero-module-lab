@@ -610,6 +610,84 @@ void explorer_appearance(const fs::path& config, const fs::path& screenshots, co
     capture(ExplorerPage::topology, "hub");
 }
 
+void configuration_appearance(const fs::path& config, const fs::path& screenshots, const std::string& prefix)
+{
+    const TempDirectory temp;
+    const auto fixture = fs::path(__FILE__).parent_path() / "fixtures/zml-06e/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.zml";
+    const auto file = temp.path / fixture.filename();
+    fs::copy_file(fixture, file);
+    fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write);
+    auto bytes = [](const fs::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input), {});
+    };
+    App app(config, temp.path);
+    constexpr EnvTime now{10s};
+    auto keys = [&](std::initializer_list<Key> sequence) {
+        for (auto key : sequence) check(app.dispatch(key, now), "Session config QA navigation");
+    };
+    keys({Key::two, Key::down, Key::enter, Key::enter, Key::enter, Key::enter, Key::up, Key::enter});
+    const auto& sessions = app.sessions();
+    const auto* explorer = sessions.explorer();
+    check(explorer && explorer->counts().available == 7 && !app.dispatch(Key::enter, now) &&
+          !sessions.runtime(), "All present cannot run unassigned RGB or FlashLight");
+    keys({Key::back, Key::right, Key::right});
+    for (int i = 0; i < 2; ++i)
+        keys({Key::down, Key::enter, Key::enter, Key::left, Key::left, Key::enter, Key::back});
+    keys({Key::left, Key::left, Key::up, Key::enter, Key::enter});
+    check(explorer->counts().available == 9 && explorer->can_start() && !sessions.runtime(),
+          "Local mocks ready, no initialization before Start");
+    keys({Key::enter});
+    auto state = [&](int row) -> const UnitMockState& { return sessions.runtime()->row(row).unit()->state(); };
+    auto verify_start = [&] {
+        check(sessions.runtime() && sessions.runtime()->available() == 9 && app.wait_ms(now) == -1,
+              "Nine idle instances");
+        const auto* env = sessions.runtime()->row(5).env();
+        check(env && env->metric == EnvMetric::pressure && env->session.state() == EnvState::ready &&
+              env->session.history().empty(), "Idle Pressure graph");
+        check(std::get<PaHubMock>(state(0)).mask() == 0x29 &&
+              std::get<Step16Mock>(state(1)).indicator() == 0x7f4000 &&
+              std::get<Step16Mock>(state(2)).indicator() == 0x00007f &&
+              std::get<ExtIoMock>(state(4)).channel().mode == ExtMode::adc &&
+              std::get<LoraMock>(state(6)).bandwidth() == 500 &&
+              std::get<FlashLightMock>(state(8)).mode() == FlashMode::flash &&
+              std::get<FlashLightMock>(state(8)).light() == LightState::off, "Per-instance fixture settings");
+    };
+    verify_start();
+    constexpr std::array names{"hub", "step-amber", "step-blue", "bytebutton", "extio", "pressure",
+                               "lora", "rgb", "flashlight"};
+    Frame frame;
+    for (int i = 0; i < static_cast<int>(names.size()); ++i) {
+        if (i) keys({Key::down});
+        keys({Key::enter});
+        check(sessions.runtime()->page() == RuntimePage::module && sessions.runtime()->focus() == i,
+              "Render configured instance");
+        render(app, frame);
+        if (!screenshots.empty()) image(screenshots / (prefix + "-config-" + names[i] + ".ppm"), frame);
+        auto pixel = [&](int x, int y) { return frame[y * width + x]; };
+        if (i == 1 || i == 2) check(pixel(60, 134) == (i == 1 ? 0x7f4000U : 0x00007fU), "Step16 lamps");
+        if (i == 3) check(pixel(20, 78) == 0x00ff00 && pixel(80, 125) == 0x00ff00, "Green first and last LEDs");
+        if (i == 7) check(pixel(30, 132) == 0xff0000 && !pixel(25, 93) && !pixel(60, 93) && !pixel(95, 93),
+                          "Red RGB preview with all applied lamps off");
+        keys({Key::back});
+    }
+    keys({Key::left, Key::left, Key::enter, Key::enter, Key::back, Key::down, Key::enter,
+          Key::down, Key::down, Key::down, Key::right, Key::back, Key::right, Key::back, Key::enter,
+          Key::left, Key::down, Key::enter});
+    check(sessions.runtime()->available() == 9 && std::get<PaHubMock>(state(0)).mask() == 0x28 &&
+          std::get<Step16Mock>(state(1)).preset() == 0 && std::get<Step16Mock>(state(2)).indicator() == 0x00007f,
+          "Paging, Cancel and re-entry preserve local edits");
+    keys({Key::back, Key::back, Key::down, Key::enter});
+    check(!sessions.runtime() && explorer->counts().available == 9 && bytes(file) == bytes(fixture),
+          "Stop preserves observations and exact fixture");
+    keys({Key::enter, Key::enter, Key::enter});
+    verify_start();
+    keys({Key::back, Key::down, Key::enter, Key::back, Key::back, Key::back, Key::one,
+          Key::down, Key::down, Key::down, Key::enter, Key::enter});
+    check(app.unit_mock() && std::get<Step16Mock>(app.unit_mock()->state()).preset() == 0 &&
+          bytes(file) == bytes(fixture), "Standalone Step16 still starts Off");
+}
+
 void appearances(const fs::path& config, const fs::path& screenshots)
 {
     Frame frame;
@@ -740,6 +818,7 @@ void appearances(const fs::path& config, const fs::path& screenshots)
             session_appearance(config, screenshots, prefix);
             builder_appearance(config, screenshots, prefix);
             explorer_appearance(config, screenshots, prefix);
+            configuration_appearance(config, screenshots, prefix);
         }
     }
 }

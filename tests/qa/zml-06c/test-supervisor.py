@@ -43,6 +43,13 @@ int main(int argc, char** argv)
             loaded.records[0].id != record.id || loaded.records[0].name != record.name) return 72;
         if (!(load_preferences(config) == Preferences{Skin::industrial, Mode::light})) return 73;
         std::cout << "FIXTURE REOPENED" << std::endl;
+    } else if (action == "configuration") {
+        const auto loaded = store.load();
+        if (loaded.unavailable || loaded.skipped || loaded.records.size() != 1) return 75;
+        const auto& setup = loaded.records.front();
+        if (setup.name != "Session config QA" || setup.instances.size() != 9 ||
+            setup.instances[0].route.parent_id != setup.instances[1].id) return 76;
+        std::cout << "CONFIGURATION REOPENED" << std::endl;
     } else if (action == "deny") {
         if (!store.load().unavailable || store.create(record) != SessionResult::unavailable) return 74;
         std::cout << "FIXTURE STORAGE UNAVAILABLE" << std::endl;
@@ -143,7 +150,7 @@ def wait_for(get, for_seconds=6):
         time.sleep(0.025)
     raise AssertionError("timed out")
 
-def run_tests(base, build):
+def run_tests(base, build, configuration=False):
     arm_binary = build / "arm64/zero-module-lab"
     library_file = build / "release/libzml-app.a"
     compile_flags = ["c++", "-std=c++17", '-DZML_VERSION="0.0.1-dev"',
@@ -289,6 +296,22 @@ def run_tests(base, build):
             assert result.returncode != 0 and "executable tmpfs" in result.stderr, result
         print("PASS staging rejects noexec, read-only and non-tmpfs mounts")
 
+        if configuration:
+            config_stage = stage()
+            sessions = config_stage / "data/zero-module-lab/sessions"
+            for directory in (sessions.parent.parent, sessions.parent, sessions):
+                directory.mkdir(mode=0o700)
+            source_fixture = build / "owner-qa/fixtures/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.zml"
+            assert digest(source_fixture) == "7f5fda223d0376dec5a0a7ed1359951d89314bda5d878987084ccb5c99a469e1"
+            shutil.copy(source_fixture, sessions)
+            before = snapshot(sessions)
+            for _ in range(2):
+                output = launch(config_stage, action="configuration", marker="CONFIGURATION REOPENED")
+                assert "APPLaunch restored" in output and snapshot(sessions) == before
+            assert cmd(config_stage, "cleanup").returncode == 0 and not config_stage.exists()
+            assert canary.read_text() == "outside staging"
+            print("PASS isolated Session config QA fixture, unchanged across relaunch and removed by cleanup")
+
         main = stage()
         assert "APPLaunch restored" in launch(main, action="seed", marker="FIXTURE SEEDED", monitor=True)
         assert calls.read_text() == "stop\nstart\n" and active.exists()
@@ -360,12 +383,17 @@ def run_tests(base, build):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path, help="candidate build root from the owner QA guide")
-    parser.add_argument("--runtime", action="store_true", help="test the packaged ZML-06D supervisor")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--configuration", action="store_true", help="test the packaged ZML-06E supervisor")
+    modes.add_argument("--runtime", action="store_true", help="test the packaged ZML-06D supervisor")
     args = parser.parse_args()
     if args.runtime:
         HELPER = args.build.resolve() / "owner-qa/zml-06d-qa.sh"
         STAGE_PREFIX = "zml-06d-qa"
+    if args.configuration:
+        HELPER = args.build.resolve() / "owner-qa/zml-06e-qa.sh"
+        STAGE_PREFIX = "zml-06e-qa"
     if os.getuid() == 0 or not __debug__:
         parser.error("run unprivileged with Python assertions enabled")
     with tempfile.TemporaryDirectory(prefix="zml06c-local-") as tmp:
-        run_tests(Path(tmp).resolve(), args.build.resolve())
+        run_tests(Path(tmp).resolve(), args.build.resolve(), args.configuration)

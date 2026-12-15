@@ -10,6 +10,8 @@ namespace zml {
 enum class FlashMode { torch, flash };
 enum class LightState { off, torch, flash, reduced };
 struct FlashLightMock {
+    FlashLightMock() = default;
+    explicit FlashLightMock(FlashMode mode) : mode_(mode) {}
     static constexpr int fields = 3;
     static constexpr auto typical_flash = std::chrono::milliseconds(220);
     bool handle(int row, int direction, bool enter, UnitTime now);

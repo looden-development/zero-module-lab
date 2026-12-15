@@ -12,7 +12,10 @@ inline constexpr int pahub_channels = 6;
 std::optional<std::uint8_t> decode_pahub_mask(UnitReply reply);
 std::optional<std::uint8_t> pahub_change_channel(unsigned mask, unsigned channel, bool enabled);
 
+struct PaHubMask { std::uint8_t bits; };
 struct PaHubMock {
+    PaHubMock() = default;
+    explicit PaHubMock(PaHubMask mask) : control_(mask.bits) {}
     static constexpr int fields = 3;
     bool handle(int row, int direction, bool enter);
     unsigned channel() const { return channel_; }
@@ -34,6 +37,11 @@ std::optional<UnitWrite> ext_output_write(unsigned channel, ExtMode mode, unsign
 std::optional<unsigned> decode_ext_input(ExtMode mode, UnitReply reply);
 
 struct ExtIoMock {
+    ExtIoMock() = default;
+    explicit ExtIoMock(ExtMode mode)
+    {
+        for (auto& ch : channels_) ch.mode = ch.draft_mode = mode;
+    }
     static constexpr int fields = 5;
     struct Channel {
         ExtMode mode = ExtMode::input, draft_mode = ExtMode::input;

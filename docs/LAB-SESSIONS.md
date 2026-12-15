@@ -131,7 +131,8 @@ independent color plan. Empty configuration version 1 means Off. The other
 ASCII payloads are `led=red`, `led=green`, `led=blue`, `led=white` and
 `led=amber`. Readers also accept `led=off` as Off. Unrecognized payloads,
 module types and configuration versions remain opaque and are not overwritten.
-The plan does not configure standalone mocks or any physical output.
+At **Start mock session**, the preset initializes indicators and ByteButton
+LEDs. RGB uses the preset for drafts only. Standalone defaults stay unchanged.
 [Module mock scope and owner checklist](MODULE-MOCKS.md)
 
 ### Expansion plans (ZML-07CD)
@@ -142,8 +143,9 @@ The builder stores one version 1 plan per independently saved instance.
 EXT.IO2 mode plan. `light=` takes `torch` or `flash`. `bw=` takes `125`,
 `250` or `500` in kHz for Cap LoRa-1262. An empty payload means zero mask
 for PaHub and no plan for the other three types. Unknown versions and
-unsupported payloads remain opaque. These values never activate channels or
-outputs and are not read by standalone mocks or executed by sessions.
+unsupported payloads remain opaque. Only [Start mock session](SESSION-RUNTIME.md#saved-settings-at-start)
+uses these settings to initialize available instances. Standalone mocks
+ignore them. No physical outputs or routes change.
 [Expansion mock scope and checklist](MODULE-MOCKS-07CD.md)
 
 ## Version 1 record
@@ -237,7 +239,7 @@ Slow filesystem operations, including `fsync`, can temporarily delay the UI.
 
 Saved plans are configuration only. No presence, connection health,
 measurements, handles or hardware authorization is persisted. The session
-screens never start a driver, enable outputs or run an experiment. Active
+screens run software mocks only and never start a physical driver. Active
 peripheral access stays blocked. Bus Diagnostics remains metadata only and
 ENV-II remains Experimental (mock only).
 [Hardware safety requirements](HARDWARE_SAFETY.md)

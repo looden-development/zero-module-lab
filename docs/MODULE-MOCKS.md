@@ -39,10 +39,10 @@ is a visual simulation, not measured LED output.
 
 On Joystick2, Scroll, Step16, ByteButton and RGB instances, **LED preset
 plan** in Session Builder stores Off, Red, Green, Blue, White or Amber for
-that instance. For multi-LED modules this is one intended base color, not a
-per-pixel program. Full channel, brightness and per-LED layouts remain in the
-standalone mocks only. The plan is never loaded into a standalone mock,
-executed by Lab Sessions, or sent to physical hardware. Dual Button has no
+that instance. [Start mock session](SESSION-RUNTIME.md#saved-settings-at-start)
+sets the indicator or all nine ByteButton LEDs to that preset. For RGB,
+it sets three independent drafts. Each applied pixel stays off until
+**Apply LED**. Standalone mocks keep their defaults. Dual Button has no
 output plan. Saved record format v1 and opaque payload preservation are
 unchanged. [Lab Sessions storage](LAB-SESSIONS.md#version-1-record)
 
