@@ -32,7 +32,10 @@ compliance or actual link budgets.
 The existing Session Builder setting row stores a PaHub mask, a uniform
 EXT.IO2 mode plan (not a per-channel editor), a FlashLight mode plan, or a
 LoRa bandwidth plan. IR has no saved setting. These are offline values in
-configuration version 1. They are never applied to a mock or a device.
+configuration version 1. [Start mock session](SESSION-RUNTIME.md#saved-settings-at-start)
+initializes the corresponding simulated controls. A mask cannot affect
+availability. Outputs remain unset, FlashLight stays off and the radio stays
+idle. Standalone diagnostics always use their own defaults.
 [Record format and opaque payload preservation](LAB-SESSIONS.md#expansion-plans-zml-07cd)
 
 ## Cardputer Zero owner acceptance

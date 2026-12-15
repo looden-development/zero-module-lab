@@ -53,7 +53,10 @@ Required instance cannot proceed. An unavailable Optional instance offers
 **Continue anyway** once all Required instances are available. Continue
 opens the summary. With at least one usable instance, press Enter on
 **Start mock session** to open the [temporary workspace](SESSION-RUNTIME.md).
-The simulation never detects hardware, validates wiring or opens drivers.
+Only Start initializes [saved settings](SESSION-RUNTIME.md#saved-settings-at-start).
+Inspect, scenario changes and Continue leave the plans inactive. Simulated
+PaHub masks have no effect on availability. The simulation never detects
+hardware, validates wiring or opens drivers.
 
 Use **Esc** or **Backspace** to return. Leaving the topology discards the
 simulation and stops animation. Reopening reloads the template fresh from

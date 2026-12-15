@@ -23,6 +23,14 @@ inline constexpr std::array unit_presets{
     UnitPreset{"White", "white", 0xffffff}, UnitPreset{"Amber", "amber", 0xff8000},
 };
 
+struct LedPreset {
+    explicit LedPreset(int value) : index(value >= 0 && value < static_cast<int>(unit_presets.size()) ? value : 0) {}
+    const int index;
+    std::uint32_t color() const { return unit_presets[index].color; }
+};
+
+using UnitSetting = std::variant<std::monostate, LedPreset, PaHubMask, ExtMode, FlashMode, LoraBandwidth>;
+
 UnitWrite joystick_rgb_write(std::uint32_t color);
 UnitWrite scroll_rgb_write(std::uint32_t color);
 
@@ -35,6 +43,7 @@ struct JoystickMock {
     static constexpr std::array<std::string_view, 6> scenarios{
         "Center", "Left extreme", "Right extreme", "Up extreme", "Down extreme", "Short reply"};
     JoystickMock();
+    explicit JoystickMock(LedPreset led);
     bool handle(int row, int direction, bool enter);
     int scenario() const { return scenario_; }
     const std::optional<JoystickReading>& reading() const { return reading_; }
@@ -59,6 +68,7 @@ struct ScrollMock {
     static constexpr std::array<std::string_view, 4> scenarios{
         "Normal", "Positive limit", "Negative limit", "Short reply"};
     ScrollMock();
+    explicit ScrollMock(LedPreset led);
     bool handle(int row, int direction, bool enter);
     int scenario() const { return scenario_; }
     std::optional<int> position() const { return position_; }
@@ -87,6 +97,8 @@ std::optional<std::uint8_t> decode_bytebutton(UnitReply reply);
 
 struct Step16Mock {
     static constexpr int fields = 5;
+    Step16Mock() = default;
+    explicit Step16Mock(LedPreset led);
     bool handle(int row, int direction, bool enter);
     unsigned position() const { return position_; }
     bool display() const { return display_; }
@@ -109,6 +121,8 @@ struct ByteButtonMock {
     static constexpr std::array<std::string_view, 4> scenarios{
         "Released", "Alternating", "All pressed", "No reply"};
     struct Pixel { int preset = 0; int level = 255; std::uint32_t color = 0; };
+    ByteButtonMock() = default;
+    explicit ByteButtonMock(LedPreset led);
     bool handle(int row, int direction, bool enter);
     int scenario() const { return scenario_; }
     int button() const { return button_; }
@@ -149,6 +163,8 @@ private:
 struct RgbMock {
     static constexpr int fields = 8, leds = 3;
     struct Pixel { std::uint32_t color = 0; int level = 255; };
+    RgbMock() = default;
+    explicit RgbMock(LedPreset led);
     bool handle(int row, int direction, bool enter);
     int led() const { return led_; }
     const Pixel& draft() const { return draft_[led_]; }
@@ -168,7 +184,7 @@ using UnitMockState = std::variant<JoystickMock, ScrollMock, Step16Mock, ByteBut
 
 class UnitMock {
 public:
-    explicit UnitMock(ModuleType type);
+    explicit UnitMock(ModuleType type, UnitSetting setting = {});
     bool handle(Key key, UnitTime now);
     bool advance(UnitTime now);
     std::optional<UnitTime> wakeup() const;

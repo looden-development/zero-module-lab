@@ -5,15 +5,35 @@
 
 namespace zml {
 namespace {
-struct Choice { std::string_view token, label; };
-constexpr std::array io_modes{
-    Choice{"", "No plan"}, Choice{"input", ext_modes[0]}, Choice{"output", ext_modes[1]},
-    Choice{"adc", ext_modes[2]}, Choice{"servo", ext_modes[3]}, Choice{"rgb", ext_modes[4]},
-    Choice{"pwm", ext_modes[5]},
+struct Choice {
+    std::string_view token, label;
+    UnitSetting setting{};
 };
-constexpr std::array light_modes{Choice{"", "No plan"}, Choice{"torch", "Torch"}, Choice{"flash", "Flash"}};
-constexpr std::array radio_bw{Choice{"", "No plan"}, Choice{"125", "125 kHz"}, Choice{"250", "250 kHz"},
-                              Choice{"500", "500 kHz"}};
+constexpr Choice io_choice(std::string_view token, ExtMode mode)
+{
+    return {token, ext_modes[static_cast<unsigned>(mode)], mode};
+}
+
+constexpr std::array io_modes{
+    Choice{"", "No plan"},
+    io_choice("input", ExtMode::input),
+    io_choice("output", ExtMode::output),
+    io_choice("adc", ExtMode::adc),
+    io_choice("servo", ExtMode::servo),
+    io_choice("rgb", ExtMode::rgb),
+    io_choice("pwm", ExtMode::pwm),
+};
+constexpr std::array light_modes{
+    Choice{"", "No plan"},
+    Choice{"torch", "Torch", FlashMode::torch},
+    Choice{"flash", "Flash", FlashMode::flash},
+};
+constexpr std::array radio_bw{
+    Choice{"", "No plan"},
+    Choice{"125", "125 kHz", LoraBandwidth{125}},
+    Choice{"250", "250 kHz", LoraBandwidth{250}},
+    Choice{"500", "500 kHz", LoraBandwidth{500}},
+};
 constexpr unsigned mask_count = 1U << pahub_channels;
 struct Schema {
     std::string_view type, label, prefix;
@@ -55,6 +75,17 @@ std::string mask_token(unsigned value) { return {hex[value / 16], hex[value % 16
 }
 
 bool supports_expansion_plan(std::string_view type_id) { return schema_for(type_id) != nullptr; }
+
+UnitSetting instance_unit_setting(const LabInstance& instance)
+{
+    if (const auto led = instance_led_preset(instance)) return LedPreset{*led};
+    const auto* schema = schema_for(instance.type_id);
+    if (!schema) return {};
+    const auto value = decode(*schema, instance.configuration);
+    if (!value) return {};
+    if (schema->choices) return schema->choices[*value].setting;
+    return PaHubMask{static_cast<std::uint8_t>(*value)};
+}
 
 std::optional<ExpansionPlan> instance_expansion_plan(const LabInstance& instance)
 {

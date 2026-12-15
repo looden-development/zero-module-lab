@@ -7,7 +7,10 @@
 
 namespace zml {
 
+struct LoraBandwidth { unsigned khz; };
 struct LoraMock {
+    LoraMock() = default;
+    explicit LoraMock(LoraBandwidth bandwidth);
     static constexpr int fields = 7;
     static constexpr std::array<unsigned, 3> bandwidths{125, 250, 500};
     static constexpr std::array<std::string_view, 3> rx_fixtures{"Packet", "Timeout", "RX error"};

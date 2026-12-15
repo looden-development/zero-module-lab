@@ -70,6 +70,7 @@ UnitWrite scroll_rgb_write(std::uint32_t color)
 }
 
 JoystickMock::JoystickMock() { sample(); }
+JoystickMock::JoystickMock(LedPreset led) : preset_(led.index), color_(led.color()) { sample(); }
 
 UnitReply JoystickMock::reply(std::uint8_t reg) const
 {
@@ -114,6 +115,7 @@ std::optional<int> decode_scroll_count(UnitReply reply)
 }
 
 ScrollMock::ScrollMock() { sample(); }
+ScrollMock::ScrollMock(LedPreset led) : preset_(led.index), color_(led.color()) { sample(); }
 
 UnitReply ScrollMock::reply(std::uint8_t reg)
 {
@@ -182,6 +184,8 @@ std::uint8_t step16_segments(unsigned position)
     return position < segments.size() ? segments[position] : 0;
 }
 
+Step16Mock::Step16Mock(LedPreset led) : preset_(led.index), color_(led.color()) {}
+
 bool Step16Mock::write(UnitWrite command)
 {
     const auto& data = command.payload;
@@ -238,6 +242,14 @@ std::optional<std::uint8_t> decode_bytebutton(UnitReply reply)
     if (reply.size != 1) return {};
     // The firmware packs the raw GPIO levels. Each switch pulls its line low.
     return byte(~reply.bytes[0]);
+}
+
+ByteButtonMock::ByteButtonMock(LedPreset led)
+{
+    for (auto& pixel : pixels_) {
+        pixel.preset = led.index;
+        pixel.color = led.color();
+    }
 }
 
 bool ByteButtonMock::write(UnitWrite command)
@@ -329,6 +341,11 @@ bool DualButtonMock::advance(UnitTime now)
     return true;
 }
 
+RgbMock::RgbMock(LedPreset led)
+{
+    for (auto& pixel : draft_) pixel.color = led.color();
+}
+
 std::uint32_t RgbMock::preview() const { return scale_rgb(draft().color, draft().level, 255); }
 
 int RgbMock::channel(unsigned index) const
@@ -371,27 +388,34 @@ bool RgbMock::handle(int row, int direction, bool enter)
 }
 
 namespace {
-UnitMockState make_mock(ModuleType type)
+template<class Model, class Setting>
+Model configured(const UnitSetting& setting)
+{
+    if (const auto* value = std::get_if<Setting>(&setting)) return Model(*value);
+    return Model{};
+}
+
+UnitMockState make_mock(ModuleType type, const UnitSetting& setting)
 {
     switch (type) {
-    case ModuleType::scroll: return ScrollMock{};
-    case ModuleType::step16: return Step16Mock{};
-    case ModuleType::bytebutton: return ByteButtonMock{};
+    case ModuleType::scroll: return configured<ScrollMock, LedPreset>(setting);
+    case ModuleType::step16: return configured<Step16Mock, LedPreset>(setting);
+    case ModuleType::bytebutton: return configured<ByteButtonMock, LedPreset>(setting);
     case ModuleType::dual_button: return DualButtonMock{};
-    case ModuleType::rgb: return RgbMock{};
-    case ModuleType::pahub: return PaHubMock{};
-    case ModuleType::extio: return ExtIoMock{};
-    case ModuleType::flashlight: return FlashLightMock{};
+    case ModuleType::rgb: return configured<RgbMock, LedPreset>(setting);
+    case ModuleType::pahub: return configured<PaHubMock, PaHubMask>(setting);
+    case ModuleType::extio: return configured<ExtIoMock, ExtMode>(setting);
+    case ModuleType::flashlight: return configured<FlashLightMock, FlashMode>(setting);
     case ModuleType::infrared: return InfraredMock{};
-    case ModuleType::lora: return LoraMock{};
+    case ModuleType::lora: return configured<LoraMock, LoraBandwidth>(setting);
     default:
         assert(type == ModuleType::joystick2);
-        return JoystickMock{};
+        return configured<JoystickMock, LedPreset>(setting);
     }
 }
 } // namespace
 
-UnitMock::UnitMock(ModuleType type) : state_(make_mock(type)) {}
+UnitMock::UnitMock(ModuleType type, UnitSetting setting) : state_(make_mock(type, setting)) {}
 
 bool UnitMock::handle(Key key, UnitTime now)
 {
