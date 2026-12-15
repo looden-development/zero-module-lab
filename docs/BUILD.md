@@ -44,7 +44,8 @@ remaining five mock screens, including the Cap LoRa-1262 radio and GNSS views.
 ZML-06C captures the Explorer topology, inspect and readiness screens,
 including both Missing icon animation phases, in all six appearances.
 ZML-06D adds six runtime captures per appearance, including duplicate ENV-II
-views, unavailable rows and the stop prompt.
+views, unavailable rows and the stop prompt. ZML-06E adds nine configured
+instance captures per appearance from **Session config QA**.
 [ENV-II implementation record](ENV-II.md)
 [Lab Sessions controls and persistence](LAB-SESSIONS.md)
 [Session Explorer controls and owner QA](SESSION-EXPLORER.md)
@@ -319,6 +320,56 @@ consumption. The cause of the first paused CPU result is unverified. RSS did
 not grow in these snapshots and PSS varied by 1 KiB. These observations cover
 this run and do not establish exhaustive memory-leak or performance results.
 Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
+
+## ZML-06E Session configuration
+
+**Experimental (mock only). Active peripheral access BLOCKED. Owner QA pending.**
+[Isolated staging and seven owner checks](qa/SESSION-CONFIGURATION-OWNER-QA.md)
+
+| Native ARM64 Release | Value |
+| --- | --- |
+| Application commit | `9364f25ef4bac2735959e647de2dae62afd7e97e` |
+| Build | PocketTerm, Debian 13 ARM64, GCC 14.2.0 |
+| Size | 454832 bytes |
+| Binary SHA-256 | `5d09788b4e71568542984d467c30eea96edd6700f37272ed772d329f7250ad5e` |
+| Supervisor SHA-256 | `bebe33187ca27d5a5733d006a64065a88c84b9cec20c3e07aaa454ebe43d872e` |
+| Fixture SHA-256 | `7f5fda223d0376dec5a0a7ed1359951d89314bda5d878987084ccb5c99a469e1` |
+
+A fresh Git archive produced the same Release binary as the working tree.
+Native CTest passed 12/12 in Debug and 12/12 in Release. Both executables
+passed the ELF checks. The off-screen harness exercised all six appearances
+at 320 × 170, including 54 configured module views. Tests cover every v1
+selection and all 64 PaHub masks, opaque fallback, independent edits,
+idle startup, timed actions, Cancel, restart and exact template bytes.
+These checks provide software evidence only.
+
+### Rebuild the isolated QA bundle
+
+From the repository root on the matching Debian 13 ARM64 toolchain, use
+Bash, Git, GCC 14.2, CMake, Make, libxkbcommon development files, xkb-data,
+binutils, Python 3, zip and unzip as an unprivileged user. The packager pins
+the reviewed ZML-06C supervisor, specializes its staging names and binary
+checks, and runs the substitute tests before producing the archive. Tests
+use stand-ins for the launcher, devices and GUI process.
+
+```bash
+(
+    set -euo pipefail
+    mkdir -p build
+    zml_build=$(mktemp -d "$PWD/build/zml-06e.XXXXXXXX")
+    mkdir "$zml_build/source"
+    git archive 9364f25ef4bac2735959e647de2dae62afd7e97e | tar -xf - -C "$zml_build/source"
+    for profile in Debug Release; do
+        directory="$zml_build/${profile,,}"
+        cmake -S "$zml_build/source" -B "$directory" -DCMAKE_BUILD_TYPE="$profile"
+        cmake --build "$directory" --parallel 4
+        ctest --test-dir "$directory" --output-on-failure --no-tests=error
+    done
+    mkdir "$zml_build/arm64"
+    install -m 700 "$zml_build/release/zero-module-lab" "$zml_build/arm64/"
+    bash tools/qa/zml-06e/prepare-bundle.sh "$zml_build"
+)
+```
 
 ## ZML-06D Session Runtime
 

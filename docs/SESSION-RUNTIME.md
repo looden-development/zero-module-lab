@@ -44,7 +44,7 @@ from a module restores the workspace selection.
 
 ## Saved settings at Start
 
-ZML-06E owner QA is pending. **Start mock session** initializes each
+[ZML-06E owner QA](qa/SESSION-CONFIGURATION-OWNER-QA.md) is pending. **Start mock session** initializes each
 effectively Present instance once per run using its saved index and stable
 ID. Editing, loading, Inspect, scenarios and Continue leave the plans inactive.
 Unavailable instances have no model. A Local mock uses its own saved plan.
