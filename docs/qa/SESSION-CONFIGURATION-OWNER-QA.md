@@ -1,6 +1,14 @@
 # ZML-06E — Session configuration owner QA
 
-**Owner QA pending. Experimental (mock only). Active peripheral access BLOCKED.**
+**Experimental (mock only). Active peripheral access BLOCKED.**
+
+On 2026-12-16, the owner reported **7/7 HUMAN PASS** for the [seven checks](#seven-owner-checks)
+on a physical Cardputer Zero using native ARM64 Release
+`9364f25ef4bac2735959e647de2dae62afd7e97e`. APPLaunch restoration and
+isolated staging cleanup passed. After QA the owner verified that the fixture
+still matched the original SHA-256 shown below. The owner reported no
+application defects or additional UX requests.
+[Acceptance scope](../SESSION-RUNTIME.md#zml-06e-owner-acceptance)
 
 Use only the isolated profile with all modules and Caps disconnected. For
 separately authorized owner testing, unpack `zml-06e-owner-qa.zip` in a fresh

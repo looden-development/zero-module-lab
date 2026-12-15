@@ -84,8 +84,10 @@ peripheral access **BLOCKED**.
 
 ZML-06E initializes each available mock from its saved plan when you press
 **Start mock session**. RGB colors start as drafts. Output actions, sampling
-and radio exchanges still require explicit input. **Experimental (mock only)**.
-Active peripheral access remains **BLOCKED**. ZML-06E owner QA is pending.
+and radio exchanges still require explicit input. On 2026-12-16, the owner
+reported [**7/7 HUMAN PASS**](docs/SESSION-RUNTIME.md#zml-06e-owner-acceptance)
+for the Cardputer Zero mock GUI. ZML-06E remains **Experimental (mock only)**.
+Active peripheral access remains **BLOCKED**.
 [Initial settings by module](docs/SESSION-RUNTIME.md#saved-settings-at-start)
 
 ## Build and test

@@ -323,7 +323,13 @@ Desktop SDL memory remains open under [LOW-04](PROJECT.md#technical-debt).
 
 ## ZML-06E Session configuration
 
-**Experimental (mock only). Active peripheral access BLOCKED. Owner QA pending.**
+**Experimental (mock only). Active peripheral access BLOCKED.**
+
+On 2026-12-16, the owner reported **7/7 HUMAN PASS** on a physical Cardputer
+Zero using the native ARM64 Release below. APPLaunch restoration and
+isolated staging cleanup passed. The owner verified that the **Session
+config QA** fixture still matched its original SHA-256 after testing.
+[Mock-GUI acceptance](SESSION-RUNTIME.md#zml-06e-owner-acceptance) ·
 [Isolated staging and seven owner checks](qa/SESSION-CONFIGURATION-OWNER-QA.md)
 
 | Native ARM64 Release | Value |

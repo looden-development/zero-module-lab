@@ -44,9 +44,9 @@ from a module restores the workspace selection.
 
 ## Saved settings at Start
 
-[ZML-06E owner QA](qa/SESSION-CONFIGURATION-OWNER-QA.md) is pending. **Start mock session** initializes each
-effectively Present instance once per run using its saved index and stable
-ID. Editing, loading, Inspect, scenarios and Continue leave the plans inactive.
+**Start mock session** initializes each effectively Present instance once per
+run using its saved index and stable ID. Editing, loading, Inspect, scenarios
+and Continue leave the plans inactive.
 Unavailable instances have no model. A Local mock uses its own saved plan.
 
 | Mock | Initial state |
@@ -91,6 +91,22 @@ The event loop waits for the earliest pending mock deadline. A tick advances
 each due instance at most once and requests a redraw for visible changes.
 Hidden Dual Button views derive elapsed hold time on return. After teardown
 only Explorer's own visible Missing animation can request a wakeup.
+
+## ZML-06E owner acceptance
+
+On 2026-12-16, the owner reported **7/7 HUMAN PASS** for the
+[session configuration checks](qa/SESSION-CONFIGURATION-OWNER-QA.md#seven-owner-checks)
+on a physical Cardputer Zero. The owner tested the [native ARM64 Release](BUILD.md#zml-06e-session-configuration)
+from `9364f25ef4bac2735959e647de2dae62afd7e97e`.
+
+The owner confirmed that Start loaded the saved settings independently for
+each instance. Runtime edits stayed isolated, restart restored the saved
+settings and standalone mocks retained their defaults. APPLaunch restoration
+and isolated staging cleanup passed. The fixture SHA-256 was unchanged after QA.
+
+The owner reported no application defects or additional UX requests.
+Acceptance covers the tested mock GUI only. ZML-06E remains **Experimental
+(mock only)**. Active peripheral access remains **BLOCKED**.
 
 ## Cardputer Zero owner acceptance
 
