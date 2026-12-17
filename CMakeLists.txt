@@ -69,6 +69,9 @@ else()
 endif()
 
 add_executable(zero-module-lab src/main.cpp)
+if(cardputer)
+    target_compile_definitions(zero-module-lab PRIVATE ZML_CARDPUTER_METADATA=1)
+endif()
 target_link_libraries(zero-module-lab PRIVATE zml-app)
 target_link_options(zero-module-lab PRIVATE
     "$<$<AND:$<PLATFORM_ID:Linux>,$<CXX_COMPILER_ID:GNU,Clang>>:LINKER:--as-needed>"
@@ -91,6 +94,12 @@ if(BUILD_TESTING AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     add_cli_test(version 0 "^zero-module-lab ${version_pattern}-dev\n$" "^$" --version)
     add_cli_test(invalid_option 2 "^$" "^Invalid arguments[.].*--help" --unknown)
     add_cli_test(envii_live_denied 2 "^$" "^Invalid arguments[.].*--help" --envii-live)
+
+    add_cli_test(pahub_live_denied 2 "^$" "^Invalid arguments[.].*--help" --pahub-live)
+    add_cli_test(preflight_extra 2 "^$" "^Invalid arguments[.].*--help" --pahub-preflight 0x70)
+    if(NOT cardputer)
+        add_cli_test(pahub_fixture 0 "^PaHub v2[.]1.*MOCK.*BLOCKED.*0x70.*0x77" "^$" --pahub-preflight)
+    endif()
 
     add_executable(zml-envii-tests tests/envii.cpp)
     target_link_libraries(zml-envii-tests PRIVATE zml-app)
