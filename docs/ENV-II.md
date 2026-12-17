@@ -117,5 +117,8 @@ blocked.
 
 The owner sent an official technical inquiry to M5Stack on 2026-12-02 about
 Cardputer Zero electrical compatibility, legacy Units, supported module
-revisions, PaHub and non-invasive compatibility options. Manufacturer
-clarification is pending. No modification of the original module is approved.
+revisions, PaHub and non-invasive compatibility options. M5Stack replied on
+2026-12-11 with general adapter guidance. The [ZML-08A electrical review](PAHUB-ENV-II.md)
+keeps direct Grove and PaHub routes blocked for this ENV-II. Even a disabled
+data channel leaves the sensor board connected to the supply. No modification
+of the original module is approved.

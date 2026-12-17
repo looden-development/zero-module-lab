@@ -161,6 +161,10 @@ separately and do not imply project-owner verification.
 
 ## Hardware compatibility and safety
 
+The [PaHub v2.1 and ENV-II review](docs/PAHUB-ENV-II.md) identifies a
+sensor-side voltage risk even with a deselected channel. Keep the reviewed
+ENV-II disconnected from both the hub and the Cardputer Zero.
+
 Exact variants, electrical compatibility, interfaces, protocols and capabilities
 must be checked against official documentation before implementation or connection.
 A matching connector or I2C address does not establish compatibility. Simulations
