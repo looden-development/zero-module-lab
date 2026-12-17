@@ -41,6 +41,7 @@ settings. Physical hardware access requires separate authorization.
 | ZML-06E | Initialize each available mock from its saved configuration at Start | Cardputer Zero mock-GUI owner acceptance passed 7/7 on 2026-12-16. Experimental (mock only). Active peripheral access BLOCKED. [Owner acceptance](SESSION-RUNTIME.md#zml-06e-owner-acceptance) |
 | ZML-07AB: Module Expansion | Six interactive module mock diagnostics with five types of offline LED preset plans | Cardputer Zero mock-GUI owner acceptance passed 9/9. APPLaunch restoration passed. Integrated through PR #7 with post-merge CI passed. The seven modules remain Experimental (mock only), with active hardware access blocked. [Owner acceptance](MODULE-MOCKS.md#cardputer-zero-owner-acceptance) |
 | ZML-07CD: Remaining Module Expansion | PaHub, EXT.IO2, FlashLight, Infrared and Cap LoRa-1262 mock diagnostics and offline plans | All twelve catalog entries have functional mocks. Cardputer Zero mock-GUI owner acceptance passed 10/10, with APPLaunch restoration passing. All twelve remain Experimental (mock only). Active hardware access is blocked. [Owner acceptance](MODULE-MOCKS-07CD.md#cardputer-zero-owner-acceptance) |
+| ZML-08A — Electrical review | [PaHub v2.1 and ENV-II V1.2](PAHUB-ENV-II.md) | Owner reported 12/12 unpowered supply and ground continuity checks on 2026-12-17. Powered hub unqualified. Direct and hub-mediated ENV-II access blocked. |
 
 Live operation remains outside this milestone and requires separate
 authorization.
@@ -53,8 +54,8 @@ authorization.
 - **LOW-04 — Open, non-blocking.** Investigate desktop RSS and PSS associated with
   SDL framebuffer backend selection.
 - **LOW-05 — Closed.** Record the VCC-side pull-up evidence on the owner's
-  unpowered ENV-II V1.2. Electrical compatibility and the manufacturer inquiry
-  remain open. [Owner measurements](ENV-II.md#low-05-owner-electrical-evidence)
+  unpowered ENV-II V1.2. M5Stack replied on 2026-12-11. The
+  [electrical review](PAHUB-ENV-II.md) keeps live access blocked. [Owner measurements](ENV-II.md#low-05-owner-electrical-evidence)
 - **LOW-06 — Open, non-blocking.** The SDL startup test expects the mock to
   sample before its 350 ms quit timer fires. A heavily loaded runner could
   delay startup or event handling enough to make this timing check fail.
