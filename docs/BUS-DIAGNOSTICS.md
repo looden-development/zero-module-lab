@@ -17,6 +17,52 @@ selection. A partial snapshot with no entries is shown separately from a
 complete empty inventory. Missing, unreadable, inconsistent, limited and
 failed results retain their own indications.
 
+## ZML-08B PaHub preflight
+
+Use `zero-module-lab --pahub-preflight` for a single text report on the
+host inventory before considering an **empty** [PaHub v2.1](https://docs.m5stack.com/en/unit/Unit_PaHub_v2.1).
+Keep external modules disconnected. This report never authorizes attachment,
+power, a DIP change, a scan or an I2C transfer. Active access stays **BLOCKED**.
+
+The desktop build always reports **MOCK FIXTURE ONLY**. The Cardputer build
+reports **LINUX METADATA ONLY** and reuses the same bounded snapshot and
+[allowlist](#metadata-allowlist) as the GUI. It never falls back to a
+fixture. The command accepts no target, address or path. It starts no UI or
+refresh worker and does not load user settings or sessions. It writes the
+report to stdout. Exit 0 means the report was printed, even with incomplete
+evidence or conflicts. Exit 1 indicates report failure and 2 invalid arguments.
+
+The report requires the existing shared-bus evidence before listing direct
+registrations on i2c-1. Missing evidence on another CM0 or a development
+board is expected. For the eight possible seven-bit PaHub addresses:
+
+| Output | Meaning |
+| --- | --- |
+| REGISTERED - conflict | A direct kernel registration was observed, even if unbound. Do not use this address. |
+| UNKNOWN | The registry snapshot is incomplete. Absence cannot be assessed. |
+| not listed | No matching direct registration was recorded. No claim about physical occupancy or exclusive access. |
+
+The address notes describe possible overlaps with [ENV-III QMP6988](https://docs.m5stack.com/en/unit/Unit_ENV-III)
+at the hub default 0x70 and [ENV-II BMP280](https://docs.m5stack.com/en/unit/Unit_ENV-II)
+at 0x76. They are static references. Ten-bit registrations, devices on
+other logical adapters, descendants behind muxes, unregistered hardware
+and competing userspace processes require separate consideration.
+Node permissions and control path availability cannot establish the Grove
+mode, actual power or electrical compatibility. The
+[ZML-08A decision](PAHUB-ENV-II.md) remains in force.
+
+### Owner check after separate authorization
+
+1. Use a reviewed ARM64 build on the Cardputer Zero with no external module
+   connected. Keep APPLaunch running. From a normal user shell run only
+   `./zero-module-lab --pahub-preflight`. No display or input takeover is needed.
+2. Check for the Linux metadata header and the blocked state. Compare direct
+   registrations with the previous I2C1 record. Record differences as findings.
+   If shared bus evidence is missing, record that message and stop.
+3. Save the output and exit status with the build SHA, OS, kernel, board
+   revision and setup. Do not change controls or attach anything to follow up.
+   This validates reporting only. Powered hub qualification is still open.
+
 ## Metadata allowlist
 
 | Object | Permitted operation and meaning |

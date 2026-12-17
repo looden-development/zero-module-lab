@@ -77,6 +77,7 @@ std::string format_address(unsigned code);
 std::string_view internal_client_label(const BusAdapter& adapter, const BusClient& client);
 std::string_view metadata_label(MetaState state);
 
+std::string pahub_preflight(const BusSnapshot& snapshot);
 BusSnapshot fixture_bus_snapshot();
 using BusProvider = BusSnapshot (*)();
 

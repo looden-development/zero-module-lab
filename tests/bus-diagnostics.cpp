@@ -194,6 +194,47 @@ struct Reference {
     }
 };
 
+void pahub_report()
+{
+    auto data = fixture_bus_snapshot();
+    auto& bus = data.adapters[1];
+    const auto report = pahub_preflight(data);
+    check(report.find("read=allowed write=allowed") != std::string::npos &&
+          report.find("0x70  not listed  (hub default, ENV-III QMP6988)") != std::string::npos &&
+          report.find("0x76  not listed  (ENV-II BMP280)") != std::string::npos &&
+          report.find("No address is proven free") != std::string::npos &&
+          report.find("electrical safety unverified") != std::string::npos,
+          "The fixture cannot confirm compatibility, a DIP setting or an unused address");
+
+    data.adapters[0].clients.push_back({0x70, {}, {}});
+    bus.clients.push_back({0xa070, {}, {}});
+    check(pahub_preflight(data).find("0x70  not listed") != std::string::npos,
+          "Do not alias other adapters or ten-bit registrations");
+    for (unsigned address = 0x70; address <= 0x77; ++address) {
+        bus.clients.push_back({address, {MetaState::known, "fake\nINJECT"}, {MetaState::missing, {}}});
+        const auto conflict = pahub_preflight(data);
+        check(conflict.find(format_address(address) + "  REGISTERED - conflict") != std::string::npos &&
+              conflict.find("INJECT") == std::string::npos,
+              "Every direct registration counts even without a driver. Never echo metadata text");
+        bus.clients.pop_back();
+    }
+    bus.clients.push_back({0x76, {}, {}});
+    data.i2c_partial = true;
+    const auto incomplete = pahub_preflight(data);
+    check(incomplete.find("0x76  REGISTERED - conflict") != std::string::npos &&
+          incomplete.find("0x70  UNKNOWN") != std::string::npos &&
+          incomplete.find("not listed") == std::string::npos, "Partial evidence preserves positive conflicts");
+    data.i2c_partial = false;
+    data.i2c = MetaState::limited;
+    check(pahub_preflight(data).find("0x77  UNKNOWN") != std::string::npos, "Inventory limit");
+    bus.shared_cardputer_bus = false;
+    check(pahub_preflight(data).find("0x70") == std::string::npos, "No route inferred from bus number");
+    data.adapters.clear();
+    check(pahub_preflight(data).find("unconfirmed") != std::string::npos, "Missing shared bus");
+    data.failed = true;
+    check(pahub_preflight(data).find("Snapshot failed") == 0, "Never reuse evidence on failure");
+}
+
 void reference_topology()
 {
     Reference reference;
@@ -225,6 +266,12 @@ void reference_topology()
           "Only I2C names and board compatible read as file data");
     check(fs.fs.read_static("/sys/devices/platform/leds/grove_5v_out/brightness").state ==
           MetaState::inconsistent, "Linux reader rejects LED getter even if path exists");
+
+    const auto report = pahub_preflight(data);
+    check(report.find("read=allowed write=denied") != std::string::npos &&
+          report.find("grove_fun=Missing, grove_5v_out=Available") != std::string::npos &&
+          report.find("0x70  UNKNOWN") != std::string::npos && fs.reads == 13,
+          "Report permissions, path existence and partial registry without extra reads");
 
     reference.fixture.link(reference.one + "/of_node", reference.two);
     const auto no_route = collect_bus_snapshot(fs);
@@ -379,6 +426,7 @@ void navigation()
 int main()
 {
     reference_topology();
+    pahub_report();
     malformed_and_disappearing();
     bounds_and_states();
     navigation();

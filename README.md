@@ -119,6 +119,10 @@ Open **Bus Diagnostics** and press **Z** to collect a metadata snapshot.
 The desktop simulator displays a **MOCK** fixture. Cardputer Zero describes
 Linux registrations, device nodes and permissions without bus transactions.
 
+For a text report with no module attached, use `zero-module-lab --pahub-preflight`.
+This [PaHub preflight](docs/BUS-DIAGNOSTICS.md#zml-08b-pahub-preflight)
+reports registrations only. Desktop uses a fixture. Active access stays blocked.
+
 ## Planned capabilities
 
 - Module library, manual module selection and compatibility information.
