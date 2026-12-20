@@ -125,12 +125,11 @@ Linux registrations, device nodes and permissions without bus transactions.
 - Safe device detection and communication using validated module-specific operations.
 - Interactive module test screens, live sensor readings and real-time graphs.
 - Input/output diagnostics, RGB LED controls where supported and safe bus diagnostics.
-- Clear errors, connection status and optional CSV export.
+- Clear errors and connection status.
 - Full keyboard navigation, a lightweight graphical interface, and dark and light themes.
 - Mock hardware for development and automated testing.
 
-Universal automatic module identification is not an initial release requirement.
-An I2C address alone cannot reliably identify arbitrary hardware.
+An I2C address alone cannot reliably identify a module.
 
 ## Preliminary module inventory
 

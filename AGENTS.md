@@ -10,7 +10,7 @@
 - Text-entry controls must respect the platform's native keyboard layout and
   modifier behavior. Application-specific navigation bindings are permitted
   outside text entry, but must never redefine native character-entry
-  combinations. This applies to every editor, including future scripting.
+  combinations. This applies to every editor.
 - Use pragmatic architecture. Avoid excessive abstractions and premature optimization;
   keep CPU and RAM use low and the application maintainable.
 - Treat hardware safety as mandatory. Follow [docs/HARDWARE_SAFETY.md](docs/HARDWARE_SAFETY.md),
@@ -20,7 +20,9 @@
 - Never claim physical hardware verification from simulations or automated tests.
   Distinguish Planned, Experimental and Hardware Verified; record community reports separately.
 - Use GitHub as the sole primary development platform and single source of truth.
-  Any future Forgejo use is limited to a separately authorized private, one-way backup mirror.
+- Keep internal plans private. Obtain explicit owner approval before publishing
+  details of unreleased features in files, commit messages, issues, pull requests,
+  comments or other public channels.
 - Write repository documentation in English; communicate with the project owner in Czech.
 - Protect credentials and personal information. Use the owner-verified GitHub noreply
   identity for commits; never substitute a personal email or publish local infrastructure details.

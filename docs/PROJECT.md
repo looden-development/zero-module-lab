@@ -99,10 +99,8 @@ as each vertical slice requires it.
 - Module-specific interactive test screens, live sensor readings and real-time graphs.
 - Input/output diagnostics and RGB LED controls where supported.
 - Safe bus diagnostics, clear error messages and connection status.
-- Optional CSV data export.
 
-Universal automatic module identification is explicitly not an initial release
-requirement. An I2C address alone is insufficient to identify arbitrary hardware.
+An I2C address alone cannot reliably identify a module.
 Bus diagnostics must comply with [HARDWARE_SAFETY.md](HARDWARE_SAFETY.md).
 
 ## Preliminary hardware inventory
@@ -173,8 +171,7 @@ it. Hardware safety and other high-risk work retain stricter validation.
 
 GitHub is the sole primary development platform and single source of truth.
 After bootstrap, use feature branches and pull requests. Merges and releases require
-explicit authorization. Forgejo may later serve exclusively as a private, one-way
-backup mirror; no mirror is configured or authorized by this bootstrap.
+explicit authorization.
 
 Repository documentation is in English. Project-owner communication with ChatGPT
 is in Czech. Persistent contribution and agent rules are in [AGENTS.md](../AGENTS.md).
