@@ -12,9 +12,6 @@ future extension to third-party and custom modules is part of the vision.
 
 ZML is an independent, free and open-source community project under the
 [MIT license](../LICENSE), not an official M5Stack product or an endorsed partnership.
-Long-term goals include community contributions and possible collaboration with
-M5Stack, including requesting hardware samples after a functional application has
-been publicly demonstrated. These are aspirations, not current arrangements.
 
 ## Current scope and roadmap
 
