@@ -39,6 +39,7 @@ settings. Physical hardware access requires separate authorization.
 | ZML-07AB: Module Expansion | Six interactive module mock diagnostics with five types of offline LED preset plans | Cardputer Zero mock-GUI owner acceptance passed 9/9. APPLaunch restoration passed. Integrated through PR #7 with post-merge CI passed. The seven modules remain Experimental (mock only), with active hardware access blocked. [Owner acceptance](MODULE-MOCKS.md#cardputer-zero-owner-acceptance) |
 | ZML-07CD: Remaining Module Expansion | PaHub, EXT.IO2, FlashLight, Infrared and Cap LoRa-1262 mock diagnostics and offline plans | All twelve catalog entries have functional mocks. Cardputer Zero mock-GUI owner acceptance passed 10/10, with APPLaunch restoration passing. All twelve remain Experimental (mock only). Active hardware access is blocked. [Owner acceptance](MODULE-MOCKS-07CD.md#cardputer-zero-owner-acceptance) |
 | ZML-08A — Electrical review | [PaHub v2.1 and ENV-II V1.2](PAHUB-ENV-II.md) | Owner reported 12/12 unpowered supply and ground continuity checks on 2026-12-17. Powered hub unqualified. Direct and hub-mediated ENV-II access blocked. |
+| ZML-08B — PaHub preflight | [Host metadata report](BUS-DIAGNOSTICS.md#zml-08b-pahub-preflight) | Experimental CLI. Cardputer preflight acceptance pending. Active peripheral access BLOCKED. |
 
 Live operation remains outside this milestone and requires separate
 authorization.

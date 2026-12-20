@@ -79,6 +79,61 @@ std::string_view metadata_label(MetaState state)
     return "Unknown";
 }
 
+std::string pahub_preflight(const BusSnapshot& snapshot)
+{
+    if (snapshot.failed) return "Snapshot failed. No registration evidence.\n";
+
+    std::string report = "Empty hub plan only. No bus transactions.\n";
+    report += "Grove mode, power, DIP address and electrical safety unverified.\n";
+    report += "I2C registry: ";
+    report += metadata_label(snapshot.i2c);
+    if (snapshot.i2c_partial) report += " (partial)";
+    report += "\nGrove control paths only: ";
+    for (std::size_t i = 0; i < 2; ++i) {
+        report += port_controls[i];
+        report += '=';
+        report += metadata_label(snapshot.controls[i]);
+        report += i == 0 ? ", " : "\n";
+    }
+
+    const BusAdapter* bus = nullptr;
+    for (const auto& adapter : snapshot.adapters) {
+        if (adapter.number != 1) continue;
+        if (bus) return report + "Duplicate i2c-1. Cannot assess registrations.\n";
+        bus = &adapter;
+    }
+    if (!bus || !bus->shared_cardputer_bus) {
+        return report + "Cardputer Zero shared i2c-1 unconfirmed. Cannot assess registrations.\n";
+    }
+
+    const auto access = [](NodeAccess value) {
+        if (value == NodeAccess::allowed) return "allowed";
+        if (value == NodeAccess::denied) return "denied";
+        return "unknown";
+    };
+    report += "Shared i2c-1 node: ";
+    report += metadata_label(bus->node.state);
+    if (bus->node.state == MetaState::known) {
+        report += std::string(" read=") + access(bus->node.read) + " write=" + access(bus->node.write);
+    }
+    report += "\nDirect i2c-1 registrations only. No address is proven free.\n";
+    report += "Observed:";
+    for (const auto& client : bus->clients) report += " " + format_address(client.address_code);
+    report += "\nPaHub candidates (7-bit):\n";
+    for (unsigned address = 0x70; address <= 0x77; ++address) {
+        const bool registered = std::any_of(bus->clients.begin(), bus->clients.end(),
+            [address](const BusClient& c) { return c.address_code == address; });
+        report += "  " + format_address(address) + "  ";
+        if (registered) report += "REGISTERED - conflict";
+        else if (snapshot.i2c_partial || snapshot.i2c != MetaState::known) report += "UNKNOWN";
+        else report += "not listed";
+        if (address == 0x70) report += "  (hub default, ENV-III QMP6988)";
+        if (address == 0x76) report += "  (ENV-II BMP280)";
+        report += '\n';
+    }
+    return report;
+}
+
 BusSnapshot fixture_bus_snapshot()
 {
     const auto known = [](const char* text) -> MetaText { return {MetaState::known, text}; };
